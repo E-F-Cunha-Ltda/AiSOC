@@ -9,7 +9,13 @@
 
 import { useEffect } from 'react';
 
-import { registerServiceWorker } from '@/lib/pwa';
+import {
+  SERVICE_WORKER_SCRIPT,
+  SERVICE_WORKER_SCOPE,
+  cleanupLegacyServiceWorkers,
+  registerServiceWorker,
+  shouldRegisterServiceWorker,
+} from '@/lib/pwa';
 
 export function PwaBootstrap(): null {
   useEffect(() => {
@@ -17,35 +23,65 @@ export function PwaBootstrap(): null {
     // and breaks HMR. Production builds always register.
     const enabledInDev =
       process.env.NEXT_PUBLIC_ENABLE_SW_IN_DEV === 'true';
-    if (process.env.NODE_ENV !== 'production' && !enabledInDev) {
+    let embedded = false;
+    try {
+      embedded = window.self !== window.top;
+    } catch {
+      embedded = true;
+    }
+    const shouldRegister = shouldRegisterServiceWorker({
+      pathname: window.location.pathname,
+      embedded,
+      production: process.env.NODE_ENV === 'production',
+      enabledInDev,
+    });
+
+    if (embedded) {
+      // An embedded alert is served from the shared gateway origin. Never
+      // leave a worker (or cached alert payloads) behind on that origin.
+      void cleanupLegacyServiceWorkers({
+        clearCaches: true,
+        unregisterAll: true,
+      });
+      return;
+    }
+
+    if (!shouldRegister) {
+      // The console and marketing pages are not controlled by the offline
+      // worker; retire any legacy root-scope registration they may carry.
+      void cleanupLegacyServiceWorkers();
       return;
     }
 
     let cancelled = false;
 
-    void registerServiceWorker('/sw.js', '/').then((reg) => {
-      if (cancelled || !reg) return;
+    void cleanupLegacyServiceWorkers()
+      .then(() =>
+        registerServiceWorker(SERVICE_WORKER_SCRIPT, SERVICE_WORKER_SCOPE),
+      )
+      .then((reg) => {
+        if (cancelled || !reg) return;
 
-      // Surface "new version available" so the user can refresh into it.
-      reg.addEventListener('updatefound', () => {
-        const installing = reg.installing;
-        if (!installing) return;
-        installing.addEventListener('statechange', () => {
-          if (
-            installing.state === 'installed' &&
-            navigator.serviceWorker.controller
-          ) {
-            // A new SW is waiting. Fire a custom event so any UI surface
-            // (e.g. a toast in AppShell) can prompt for reload.
-            window.dispatchEvent(
-              new CustomEvent('aisoc:sw:update-available', {
-                detail: { registration: reg },
-              }),
-            );
-          }
+        // Surface "new version available" so the user can refresh into it.
+        reg.addEventListener('updatefound', () => {
+          const installing = reg.installing;
+          if (!installing) return;
+          installing.addEventListener('statechange', () => {
+            if (
+              installing.state === 'installed' &&
+              navigator.serviceWorker.controller
+            ) {
+              // A new SW is waiting. Fire a custom event so any UI surface
+              // (e.g. a toast in AppShell) can prompt for reload.
+              window.dispatchEvent(
+                new CustomEvent('aisoc:sw:update-available', {
+                  detail: { registration: reg },
+                }),
+              );
+            }
+          });
         });
       });
-    });
 
     // When the controller changes (because the user accepted an update),
     // reload once so the page is served by the new SW.
