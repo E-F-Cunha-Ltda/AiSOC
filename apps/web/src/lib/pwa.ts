@@ -19,6 +19,89 @@ const ALERT_PUSH_RISKS: readonly AlertPushSeverity[] = ['critical', 'high', 'med
 const ALERT_PUSH_PREF_KEY = 'aisoc:settings:preferences';
 const RESPONDER_TOPIC_PREF_KEY = 'aisoc.responder.push.topics';
 
+/** The only script and scope the offline worker is allowed to own. */
+export const SERVICE_WORKER_SCRIPT = '/sw.js';
+export const SERVICE_WORKER_SCOPE = '/responder';
+
+const AISOC_CACHE_PREFIX = 'aisoc-';
+
+export function isResponderPath(pathname: string): boolean {
+  return (
+    pathname === SERVICE_WORKER_SCOPE ||
+    pathname.startsWith(`${SERVICE_WORKER_SCOPE}/`)
+  );
+}
+
+/**
+ * The offline worker belongs to the Responder PWA only. It must never be
+ * registered on the embedded alert surface (the CloudPilot gateway origin)
+ * or on the desktop console: there it would intercept navigations/API
+ * responses of a shared origin and replace failures with the Responder
+ * offline page instead of letting the browser report the real error.
+ */
+export function shouldRegisterServiceWorker(options: {
+  pathname: string;
+  embedded: boolean;
+  production: boolean;
+  enabledInDev: boolean;
+}): boolean {
+  if (!options.production && !options.enabledInDev) return false;
+  if (options.embedded) return false;
+  return isResponderPath(options.pathname);
+}
+
+function isResponderScope(scope: string): boolean {
+  try {
+    const path = new URL(scope).pathname.replace(/\/+$/, '') || '/';
+    return path === SERVICE_WORKER_SCOPE || path.startsWith(`${SERVICE_WORKER_SCOPE}/`);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Retire service-worker registrations that predate the Responder-only scope
+ * (the legacy root-scope worker) and optionally clear the caches it used.
+ *
+ * On the normal console origin the /responder registration and its offline
+ * cache are preserved unless a legacy worker was actually removed. On the
+ * embedded surface `unregisterAll` + `clearCaches` remove any worker and the
+ * alert payloads it may have cached on the shared gateway origin.
+ */
+export async function cleanupLegacyServiceWorkers(
+  options: { clearCaches?: boolean; unregisterAll?: boolean } = {},
+): Promise<void> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+
+  let removed = false;
+  try {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    for (const registration of registrations) {
+      if (!options.unregisterAll && isResponderScope(registration.scope)) continue;
+      try {
+        if (await registration.unregister()) removed = true;
+      } catch {
+        /* best-effort — the embed must still load without the worker */
+      }
+    }
+  } catch {
+    /* best-effort */
+  }
+
+  if (!removed && !options.clearCaches) return;
+  if (typeof caches === 'undefined') return;
+  try {
+    const keys = await caches.keys();
+    await Promise.all(
+      keys
+        .filter((key) => key.startsWith(AISOC_CACHE_PREFIX))
+        .map((key) => caches.delete(key)),
+    );
+  } catch {
+    /* best-effort */
+  }
+}
+
 export function isAlertPushSeverity(value: unknown): value is AlertPushSeverity {
   return typeof value === 'string' && ALERT_PUSH_RISKS.some((risk) => risk === value);
 }
@@ -112,8 +195,8 @@ export interface ServiceWorkerStatus {
  * browser dedupes by `scriptUrl` + `scope`. Only runs in the browser.
  */
 export async function registerServiceWorker(
-  scriptUrl = '/sw.js',
-  scope = '/',
+  scriptUrl = SERVICE_WORKER_SCRIPT,
+  scope = SERVICE_WORKER_SCOPE,
 ): Promise<ServiceWorkerRegistration | null> {
   if (typeof window === 'undefined') return null;
   if (!('serviceWorker' in navigator)) return null;
@@ -146,11 +229,25 @@ export async function registerServiceWorker(
   }
 }
 
+/**
+ * The Responder PWA registration, independent of the current page's scope.
+ * Push enrollment on the desktop console needs the registration object even
+ * though the console itself is not controlled by the worker.
+ */
+export async function getResponderServiceWorkerRegistration(): Promise<ServiceWorkerRegistration | null> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
+  try {
+    return (await navigator.serviceWorker.getRegistration(SERVICE_WORKER_SCOPE)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getServiceWorkerStatus(): Promise<ServiceWorkerStatus> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
     return { supported: false, registered: false, active: false };
   }
-  const reg = await navigator.serviceWorker.getRegistration();
+  const reg = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_SCOPE);
   if (!reg) return { supported: true, registered: false, active: false };
   return {
     supported: true,
@@ -200,8 +297,9 @@ export async function subscribeToPush(
     return null;
   }
 
-  const reg = await navigator.serviceWorker.ready;
-  if (!reg.pushManager) return null;
+  const reg =
+    (await getResponderServiceWorkerRegistration()) ?? (await registerServiceWorker());
+  if (!reg || !reg.pushManager) return null;
 
   const existing = await reg.pushManager.getSubscription();
   if (existing) {
@@ -263,7 +361,7 @@ export async function syncPushNotificationSettings(
   alertPreferences?: AlertPushPreferences,
 ): Promise<boolean> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return false;
-  const reg = await navigator.serviceWorker.getRegistration();
+  const reg = await getResponderServiceWorkerRegistration();
   const sub = await reg?.pushManager.getSubscription();
   if (!sub) return false;
   await registerSubscriptionWithGateway(sub, undefined, alertPreferences);
@@ -274,7 +372,7 @@ export async function unsubscribeFromPush(): Promise<boolean> {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
     return false;
   }
-  const reg = await navigator.serviceWorker.getRegistration();
+  const reg = await getResponderServiceWorkerRegistration();
   if (!reg) return false;
   const sub = await reg.pushManager.getSubscription();
   if (!sub) return false;
@@ -382,14 +480,16 @@ export async function queueApproval(item: Omit<QueuedApproval, 'id' | 'queued_at
 
   // Ask the SW to replay when connectivity returns.
   if ('serviceWorker' in navigator && 'SyncManager' in window) {
-    const reg = await navigator.serviceWorker.ready;
-    try {
-      await (reg as ServiceWorkerRegistration & {
-        sync?: { register: (tag: string) => Promise<void> };
-      }).sync?.register('approval-replay');
-    } catch {
-      // Background Sync not available (e.g. Firefox) — the SW will replay
-      // on the next `fetch` event instead.
+    const reg = await getResponderServiceWorkerRegistration();
+    if (reg) {
+      try {
+        await (reg as ServiceWorkerRegistration & {
+          sync?: { register: (tag: string) => Promise<void> };
+        }).sync?.register('approval-replay');
+      } catch {
+        // Background Sync not available (e.g. Firefox) — the SW will replay
+        // on the next `fetch` event instead.
+      }
     }
   }
   return id;
