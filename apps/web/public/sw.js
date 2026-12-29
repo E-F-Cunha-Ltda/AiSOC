@@ -12,7 +12,7 @@
  * changes — clients will discard old caches on activate.
  */
 
-const CACHE_VERSION = 'v1.0.0';
+const CACHE_VERSION = 'v1.1.0';
 const SHELL_CACHE = `aisoc-shell-${CACHE_VERSION}`;
 const ASSET_CACHE = `aisoc-assets-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `aisoc-runtime-${CACHE_VERSION}`;
@@ -38,7 +38,16 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(SHELL_CACHE)
-      .then((cache) => cache.addAll(APP_SHELL))
+      // Cache each shell entry independently: a single 404 must not throw
+      // away the whole offline shell (offline.html included).
+      .then((cache) =>
+        Promise.allSettled(APP_SHELL.map((path) => cache.add(path))).then((results) => {
+          const failed = results.filter((result) => result.status === 'rejected');
+          if (failed.length > 0) {
+            console.warn('[sw] shell precache partial failure', failed.length);
+          }
+        }),
+      )
       .then(() => self.skipWaiting())
       .catch((err) => {
         // Best-effort: even if a single asset 404s during install, we still
@@ -95,6 +104,21 @@ self.addEventListener('fetch', (event) => {
   // 3. HTML navigation → network-first with /offline.html fallback so the
   //    responder always sees *something* when on the train.
   if (request.mode === 'navigate') {
+    // Only pages inside this worker's scope (the Responder PWA) may receive
+    // the responder offline shell. A navigation that leaves /responder — the
+    // embedded alert detail, login, the console — is left to the browser so a
+    // real failure is never replaced by "AiSOC is offline." on another surface.
+    let scopePath = '/';
+    try {
+      scopePath = new URL(self.registration.scope).pathname.replace(/\/+$/, '') || '/';
+    } catch (err) {
+      scopePath = '/';
+    }
+    const inScope =
+      scopePath === '/' ||
+      url.pathname === scopePath ||
+      url.pathname.startsWith(`${scopePath}/`);
+    if (!inScope) return;
     event.respondWith(navigationStrategy(request));
     return;
   }
