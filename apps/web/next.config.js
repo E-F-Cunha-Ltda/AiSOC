@@ -190,6 +190,13 @@ const nextConfig = {
         source: '/auth/:path*',
         destination: `${API_HOST}/auth/:path*`,
       },
+      // A2A discovery. Other agents look for the Agent Card at this fixed
+      // path on the origin they were given, which is the console's; the card
+      // is served by the API (services/api/app/api/v1/endpoints/a2a.py).
+      {
+        source: '/.well-known/agent-card.json',
+        destination: `${API_HOST}/.well-known/agent-card.json`,
+      },
       // WebSocket / SSE — realtime gateway.
       {
         source: '/ws/:path*',
@@ -251,6 +258,14 @@ const nextConfig = {
       {
         source: '/api/v1/purple-team',
         destination: `${PURPLE_TEAM_HOST}/api/v1/purple-team`,
+      },
+      // Signed answer links a playbook sends a manager to confirm or deny a
+      // step. Agents builds them on the console origin (AISOC_CONSOLE_URL),
+      // so the console has to forward them; the API catch-all below does not
+      // serve this prefix.
+      {
+        source: '/api/v1/playbook-verifications/:path*',
+        destination: `${AGENTS_HOST}/api/v1/playbook-verifications/:path*`,
       },
       // Hunt search + saved searches (singular /hunt, distinct from /hunts corpus)
       {

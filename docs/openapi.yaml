@@ -3,7 +3,7 @@ info:
   title: AiSOC Platform API
   description: AiSOC — open-source AI Security Operations Center. Autonomous threat
     detection, investigation, and response.
-  version: 24.5.0
+  version: 25.1.0
 paths:
   /api/v1/auth/login:
     post:
@@ -2084,6 +2084,55 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/cases/{case_id}/timeline:
+    post:
+      tags:
+      - cases
+      summary: Append a system event to the case timeline
+      description: 'Record a ChatOps verification prompt or reply as a system note.
+
+
+        Written as a system row in the comment store, which is what the timeline
+
+        reads. A system row renders as an unattributed "System note" and the
+
+        post-mortem leaves it out of the analyst record, so who may write one is
+
+        the whole question (GHSA-9mc5-hqgh-j6wf was a client-settable flag that
+
+        let any case writer author them). Only the actions service''s own workload
+
+        credential may: ``cases:note`` alone is not enough, because analysts hold
+
+        it too.'
+      operationId: append_timeline_event_api_v1_cases__case_id__timeline_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: case_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Case Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimelineSystemEventRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
     get:
       tags:
       - cases
@@ -2966,6 +3015,1138 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/campaigns:
+    get:
+      tags:
+      - campaigns
+      summary: Attack stories with two or more alerts, newest activity first
+      operationId: get_campaigns_api_v1_campaigns_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 365
+          minimum: 1
+          default: 30
+          title: Days
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Campaigns Api V1 Campaigns Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/campaigns/{chain_id}:
+    get:
+      tags:
+      - campaigns
+      summary: 'One attack story: alerts in order, stages reached, cases and a narrative'
+      operationId: get_one_campaign_api_v1_campaigns__chain_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: chain_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Chain Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get One Campaign Api V1 Campaigns  Chain Id  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/agentic/actors:
+    get:
+      tags:
+      - agentic
+      summary: Sources whose requests show an AI attack agent's tempo, agentic first
+      operationId: get_agentic_actors_api_v1_agentic_actors_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: hours
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 720
+          minimum: 1
+          default: 24
+          title: Hours
+      - name: mode
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - agentic
+            - automated
+            - unknown
+            type: string
+          - type: 'null'
+          title: Mode
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Agentic Actors Api V1 Agentic Actors Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/agentic/actors/{actor_key}/alerts:
+    get:
+      tags:
+      - agentic
+      summary: Every alert in the window from one actor, newest first
+      operationId: get_agentic_actor_alerts_api_v1_agentic_actors__actor_key__alerts_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: actor_key
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Actor Key
+      - name: hours
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 720
+          minimum: 1
+          default: 24
+          title: Hours
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Agentic Actor Alerts Api V1 Agentic Actors  Actor
+                  Key  Alerts Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/agentic/actors/{actor_key}/timeline:
+    get:
+      tags:
+      - agentic
+      summary: One agent's actions and our responses on one clock, and whether we
+        were ahead of it
+      operationId: get_agentic_actor_timeline_api_v1_agentic_actors__actor_key__timeline_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: actor_key
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Actor Key
+      - name: hours
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 720
+          minimum: 1
+          default: 72
+          title: Hours
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Agentic Actor Timeline Api V1 Agentic Actors  Actor
+                  Key  Timeline Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/agentic/actors/{actor_key}/verdict:
+    get:
+      tags:
+      - agentic
+      summary: Is this an AI agent? The answer, its confidence, the evidence for and
+        against, and what would change it
+      operationId: get_agentic_actor_verdict_api_v1_agentic_actors__actor_key__verdict_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: actor_key
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Actor Key
+      - name: hours
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 720
+          minimum: 1
+          default: 72
+          title: Hours
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Agentic Actor Verdict Api V1 Agentic Actors  Actor
+                  Key  Verdict Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/agentic/alerts/{alert_id}/verdict:
+    get:
+      tags:
+      - agentic
+      summary: Is the source of this alert an AI agent? Inconclusive, with what to
+        send, when the alert carries no actor
+      operationId: get_agentic_alert_verdict_api_v1_agentic_alerts__alert_id__verdict_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: alert_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Alert Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Agentic Alert Verdict Api V1 Agentic Alerts  Alert
+                  Id  Verdict Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/agentic/briefing:
+    get:
+      tags:
+      - agentic
+      summary: 'Executive briefing on AI attack agents: attacked, stopped and how
+        fast, what is exposed, our own AI, decisions'
+      operationId: get_agentic_briefing_api_v1_agentic_briefing_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 90
+          minimum: 1
+          default: 7
+          title: Days
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Agentic Briefing Api V1 Agentic Briefing Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/agentic/maturity:
+    get:
+      tags:
+      - agentic
+      summary: 'Readiness against AI attack agents: seven measured dimensions, each
+        with its evidence and next step'
+      operationId: get_agentic_maturity_api_v1_agentic_maturity_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Agentic Maturity Api V1 Agentic Maturity Get
+      security:
+      - HTTPBearer: []
+  /api/v1/agentic/lab:
+    get:
+      tags:
+      - agentic
+      summary: AI attack agent training drills (synthetic, labelled as such) and your
+        attempts
+      operationId: get_agentic_lab_api_v1_agentic_lab_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Agentic Lab Api V1 Agentic Lab Get
+      security:
+      - HTTPBearer: []
+  /api/v1/agentic/lab/{drill_id}:
+    get:
+      tags:
+      - agentic
+      summary: 'One drill: the briefing, the evidence and the questions, without the
+        answer'
+      operationId: get_agentic_lab_drill_api_v1_agentic_lab__drill_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: drill_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Drill Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Agentic Lab Drill Api V1 Agentic Lab  Drill Id  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/agentic/lab/{drill_id}/attempts:
+    post:
+      tags:
+      - agentic
+      summary: Answer a drill and see the score, the answer key and why
+      operationId: post_agentic_lab_attempt_api_v1_agentic_lab__drill_id__attempts_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: drill_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Drill Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LabAnswers'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Post Agentic Lab Attempt Api V1 Agentic Lab  Drill
+                  Id  Attempts Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/agentic/behaviours:
+    get:
+      tags:
+      - agentic
+      summary: 'What agents did once in: web shell chains, tooling installs, callbacks,
+        model API calls, credential bursts'
+      operationId: get_agentic_behaviours_api_v1_agentic_behaviours_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: hours
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 720
+          minimum: 1
+          default: 24
+          title: Hours
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Agentic Behaviours Api V1 Agentic Behaviours Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/agentic/coverage:
+    get:
+      tags:
+      - agentic
+      summary: Which of each agentic framework's ATT&CK techniques a loaded rule or
+        fusion detection names
+      operationId: get_agentic_coverage_api_v1_agentic_coverage_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Agentic Coverage Api V1 Agentic Coverage Get
+      security:
+      - HTTPBearer: []
+  /api/v1/agentic/actors/{actor_key}/indicators:
+    post:
+      tags:
+      - agentic
+      summary: Record an actor's addresses as indicators, tagged agentic-offensive-framework
+      operationId: post_agentic_actor_indicators_api_v1_agentic_actors__actor_key__indicators_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: actor_key
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Actor Key
+      - name: hours
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 720
+          minimum: 1
+          default: 24
+          title: Hours
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Post Agentic Actor Indicators Api V1 Agentic Actors  Actor
+                  Key  Indicators Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/agentic/decoys:
+    get:
+      tags:
+      - agentic
+      summary: Important assets with and without a decoy beside them, and each decoy's
+        touches
+      operationId: get_decoy_coverage_api_v1_agentic_decoys_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 365
+          minimum: 1
+          default: 30
+          title: Days
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Decoy Coverage Api V1 Agentic Decoys Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/agentic/containment:
+    get:
+      tags:
+      - agentic
+      summary: Each agentic intrusion scenario, whether this tenant contains it, and
+        with what
+      operationId: get_containment_policies_api_v1_agentic_containment_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Containment Policies Api V1 Agentic Containment
+                  Get
+      security:
+      - HTTPBearer: []
+  /api/v1/agentic/containment/{scenario}:
+    put:
+      tags:
+      - agentic
+      summary: Turn containment for one scenario off, to preview, or live
+      operationId: put_containment_policy_api_v1_agentic_containment__scenario__put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: scenario
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Scenario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContainmentPolicyIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Put Containment Policy Api V1 Agentic Containment  Scenario  Put
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/agentic/containment/decide:
+    post:
+      tags:
+      - agentic
+      summary: What containment may do about one agentic alert, and why
+      operationId: post_containment_decision_api_v1_agentic_containment_decide_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContainmentDecisionIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Post Containment Decision Api V1 Agentic Containment
+                  Decide Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/agentic/authorised-tests:
+    get:
+      tags:
+      - agentic
+      summary: Registered red-team and purple-team windows, and whether each still
+        verifies
+      operationId: get_authorised_tests_api_v1_agentic_authorised_tests_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Authorised Tests Api V1 Agentic Authorised Tests
+                  Get
+      security:
+      - HTTPBearer: []
+    post:
+      tags:
+      - agentic
+      summary: 'Register a test window: containment stands down for alerts inside
+        its signed scope'
+      operationId: post_authorised_test_api_v1_agentic_authorised_tests_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorisedTestIn'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Post Authorised Test Api V1 Agentic Authorised Tests
+                  Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/agentic/authorised-tests/{test_id}:
+    delete:
+      tags:
+      - agentic
+      summary: End a test window early
+      operationId: delete_authorised_test_api_v1_agentic_authorised_tests__test_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: test_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Test Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/agentic/containment/tempo:
+    get:
+      tags:
+      - agentic
+      summary: 'Each live containment run beside the attacker''s pace: ahead, behind,
+        or not measured'
+      operationId: get_containment_tempo_api_v1_agentic_containment_tempo_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 365
+          minimum: 1
+          default: 30
+          title: Days
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Containment Tempo Api V1 Agentic Containment Tempo
+                  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/agentic/edge-rules:
+    get:
+      tags:
+      - agentic
+      summary: Fingerprint blocks and virtual patches placed at the edge, and where
+        each stands
+      operationId: get_edge_rules_api_v1_agentic_edge_rules_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Edge Rules Api V1 Agentic Edge Rules Get
+      security:
+      - HTTPBearer: []
+    post:
+      tags:
+      - agentic
+      summary: Block a client fingerprint or close a path at the edge, through governed
+        dispatch
+      operationId: post_edge_rule_api_v1_agentic_edge_rules_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EdgeRuleIn'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Post Edge Rule Api V1 Agentic Edge Rules Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/agentic/edge-rules/{rule_id}:
+    delete:
+      tags:
+      - agentic
+      summary: Remove an edge rule by the handle the vendor returned for it
+      operationId: delete_edge_rule_api_v1_agentic_edge_rules__rule_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Rule Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Delete Edge Rule Api V1 Agentic Edge Rules  Rule Id  Delete
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/agentic/exposure:
+    get:
+      tags:
+      - agentic
+      summary: Internet-facing assets ranked by what an AI attack agent gets from
+        reaching them, with every point's reason
+      operationId: get_agentic_exposure_api_v1_agentic_exposure_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 50
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Agentic Exposure Api V1 Agentic Exposure Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/agentic/attacker-view:
+    get:
+      tags:
+      - agentic
+      summary: 'The latest attacker''s-eye snapshot: what an AI agent would find,
+        and what changed'
+      operationId: get_attacker_view_api_v1_agentic_attacker_view_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Attacker View Api V1 Agentic Attacker View Get
+      security:
+      - HTTPBearer: []
+  /api/v1/agentic/attacker-view/settings:
+    put:
+      tags:
+      - agentic
+      summary: Turn the scheduled attacker's-eye view on or off, and how often it
+        runs
+      operationId: put_attacker_view_settings_api_v1_agentic_attacker_view_settings_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttackerViewSettingsIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Put Attacker View Settings Api V1 Agentic Attacker
+                  View Settings Put
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/agentic/attacker-view/run:
+    post:
+      tags:
+      - agentic
+      summary: Take an attacker's-eye snapshot now and raise an alert for each new
+        item
+      operationId: post_attacker_view_run_api_v1_agentic_attacker_view_run_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Post Attacker View Run Api V1 Agentic Attacker View
+                  Run Post
+      security:
+      - HTTPBearer: []
+  /api/v1/agentic/auth-sweep:
+    get:
+      tags:
+      - agentic
+      summary: What the missing-authentication sweep last saw on each exposed service
+      operationId: get_auth_sweep_api_v1_agentic_auth_sweep_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Auth Sweep Api V1 Agentic Auth Sweep Get
+      security:
+      - HTTPBearer: []
+    post:
+      tags:
+      - agentic
+      summary: Ask each exposed service that has no login by default one read-only
+        question without a credential
+      operationId: post_auth_sweep_api_v1_agentic_auth_sweep_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Post Auth Sweep Api V1 Agentic Auth Sweep Post
+      security:
+      - HTTPBearer: []
+  /api/v1/agentic/shadow-apis:
+    get:
+      tags:
+      - agentic
+      summary: API endpoints the lake saw traffic on, which of them nobody declared,
+        and which an AI agent asked for
+      operationId: get_shadow_apis_api_v1_agentic_shadow_apis_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 30
+          minimum: 1
+          default: 7
+          title: Days
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Shadow Apis Api V1 Agentic Shadow Apis Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/agentic/api-inventory:
+    get:
+      tags:
+      - agentic
+      summary: The API endpoints this tenant says it serves
+      operationId: get_api_inventory_api_v1_agentic_api_inventory_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Api Inventory Api V1 Agentic Api Inventory Get
+      security:
+      - HTTPBearer: []
+    post:
+      tags:
+      - agentic
+      summary: Declare one endpoint this tenant serves
+      operationId: post_api_inventory_api_v1_agentic_api_inventory_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApiInventoryIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Post Api Inventory Api V1 Agentic Api Inventory Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/agentic/api-inventory/openapi:
+    post:
+      tags:
+      - agentic
+      summary: Import every path of an OpenAPI document into the inventory
+      operationId: post_api_inventory_openapi_api_v1_agentic_api_inventory_openapi_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpenApiImportIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Post Api Inventory Openapi Api V1 Agentic Api Inventory
+                  Openapi Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/agentic/api-inventory/{entry_id}:
+    delete:
+      tags:
+      - agentic
+      summary: Remove one endpoint from the inventory
+      operationId: delete_api_inventory_api_v1_agentic_api_inventory__entry_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: entry_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Entry Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/agentic/exposed-secrets:
+    get:
+      tags:
+      - agentic
+      summary: Open secret-scanning alerts, which an AI agent can reach, and what
+        takes each one away
+      operationId: get_exposed_secrets_api_v1_agentic_exposed_secrets_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: org
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: The GitHub organisation to read.
+          title: Org
+        description: The GitHub organisation to read.
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Exposed Secrets Api V1 Agentic Exposed Secrets
+                  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/agentic/exposed-secrets/contain:
+    post:
+      tags:
+      - agentic
+      summary: Take one exposed credential away through governed dispatch
+      operationId: post_contain_secret_api_v1_agentic_exposed_secrets_contain_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContainSecretIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Post Contain Secret Api V1 Agentic Exposed Secrets
+                  Contain Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
   /api/v1/case-depth/alerts/merge:
     post:
       tags:
@@ -4563,6 +5744,185 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/rules/{rule_id}/exceptions:
+    get:
+      tags:
+      - detection_rules
+      summary: List Exceptions
+      operationId: list_exceptions_api_v1_rules__rule_id__exceptions_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Rule Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+                title: Response List Exceptions Api V1 Rules  Rule Id  Exceptions
+                  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - detection_rules
+      summary: Create Exception
+      operationId: create_exception_api_v1_rules__rule_id__exceptions_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Rule Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExceptionDraft'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Create Exception Api V1 Rules  Rule Id  Exceptions
+                  Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/rules/{rule_id}/exceptions/{exception_id}:
+    delete:
+      tags:
+      - detection_rules
+      summary: Delete Exception
+      operationId: delete_exception_api_v1_rules__rule_id__exceptions__exception_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Rule Id
+      - name: exception_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Exception Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/rules/{rule_id}/exceptions/fields:
+    get:
+      tags:
+      - detection_rules
+      summary: Exception Fields
+      description: Suggest only field names and observed scalar types, never alert
+        values.
+      operationId: exception_fields_api_v1_rules__rule_id__exceptions_fields_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Rule Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+                title: Response Exception Fields Api V1 Rules  Rule Id  Exceptions
+                  Fields Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/rules/{rule_id}/exceptions/preview:
+    post:
+      tags:
+      - detection_rules
+      summary: Preview Exception
+      description: Count matching past alerts, not hypothetical alerts or events from
+        other tenants.
+      operationId: preview_exception_api_v1_rules__rule_id__exceptions_preview_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Rule Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExceptionPreview'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: integer
+                title: Response Preview Exception Api V1 Rules  Rule Id  Exceptions
+                  Preview Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/rules:
     get:
       tags:
@@ -4931,6 +6291,117 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/rules/{rule_id}/fixtures:
+    get:
+      tags:
+      - detection_rules
+      summary: List Rule Fixtures
+      description: The rule's fixtures and how its current body does against them.
+      operationId: list_rule_fixtures_api_v1_rules__rule_id__fixtures_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Rule Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FixturesResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - detection_rules
+      summary: Add Rule Fixtures
+      description: 'Add fixtures. On an active rule, each one must already pass.
+
+
+        An active rule''s fixtures are the record of what it has been shown to
+
+        do, so a fixture the running body fails is refused: adding it would
+
+        leave an active rule that does not pass its own tests. Take the rule out
+
+        of ``active`` to change what it is meant to catch.'
+      operationId: add_rule_fixtures_api_v1_rules__rule_id__fixtures_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Rule Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/FixtureIn'
+              title: Body
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FixturesResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/rules/{rule_id}/fixtures/{fixture_id}:
+    delete:
+      tags:
+      - detection_rules
+      summary: Delete Rule Fixture
+      description: Delete a fixture, unless it is the last of its kind on an active
+        rule.
+      operationId: delete_rule_fixture_api_v1_rules__rule_id__fixtures__fixture_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Rule Id
+      - name: fixture_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Fixture Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/exposure/drill-targets:
     get:
       tags:
@@ -4960,6 +6431,144 @@ paths:
                 type: object
                 additionalProperties: true
                 title: Response Get Drill Targets Api V1 Exposure Drill Targets Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/detection/coverage/ai-threats:
+    get:
+      tags:
+      - detection
+      summary: MITRE ATLAS and OWASP Top 10 for LLM Applications coverage
+      operationId: get_ai_threat_coverage_api_v1_detection_coverage_ai_threats_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: framework
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - atlas
+            - owasp_llm
+            type: string
+          - type: 'null'
+          description: One framework; both when omitted.
+          title: Framework
+        description: One framework; both when omitted.
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - covered
+            - indirect
+            - gap
+            type: string
+          - type: 'null'
+          description: Only items with this status.
+          title: Status
+        description: Only items with this status.
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Ai Threat Coverage Api V1 Detection Coverage Ai
+                  Threats Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/threat-profile:
+    get:
+      tags:
+      - threat-informed-coverage
+      summary: This tenant's sectors and countries, and the vocabulary
+      operationId: get_threat_profile_api_v1_threat_profile_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Threat Profile Api V1 Threat Profile Get
+      security:
+      - HTTPBearer: []
+    put:
+      tags:
+      - threat-informed-coverage
+      summary: Set this tenant's sectors and countries
+      operationId: put_threat_profile_api_v1_threat_profile_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThreatProfileBody'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Put Threat Profile Api V1 Threat Profile Put
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/detection/coverage/threat-informed:
+    get:
+      tags:
+      - threat-informed-coverage
+      summary: Coverage gaps ranked by the groups that target this tenant
+      operationId: threat_informed_gaps_api_v1_detection_coverage_threat_informed_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: include_covered
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Include Covered
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Threat Informed Gaps Api V1 Detection Coverage Threat
+                  Informed Get
         '422':
           description: Validation Error
           content:
@@ -7375,6 +8984,58 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/playbook-steps/containment-records:
+    post:
+      tags:
+      - playbooks
+      summary: Record what a live agentic containment run did (the playbook engine
+        only)
+      description: 'Written by the playbook engine when a live containment run ends.
+
+
+        Only the engine''s service peer may write one; a session is refused
+
+        whatever it holds, because a record is a claim that containment ran, and
+
+        a person could otherwise post one for containment that never happened.
+
+        The row is written under the tenant''s RLS context and is read back by
+
+        `GET /api/v1/agentic/containment/tempo`.'
+      operationId: record_containment_run_api_v1_playbook_steps_containment_records_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-aisoc-service-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Aisoc-Service-Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContainmentRunReport'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Record Containment Run Api V1 Playbook Steps Containment
+                  Records Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/plugins:
     get:
       tags:
@@ -8470,6 +10131,37 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Mitre Coverage Api V1 Marketplace Mitre Get
+      security:
+      - HTTPBearer: []
+  /api/v1/marketplace/executable-gap:
+    get:
+      tags:
+      - marketplace
+      summary: Which detection rules on disk the engine runs, and why the rest do
+        not
+      description: 'Per source directory: rules on disk, rules the engine runs, and
+        the
+
+        recorded reasons the rest do not.
+
+
+        "Executable" is the index''s own flag, which ``scripts/build_marketplace.py``
+
+        sets from the rulesets the engine loads: a rule counts only when it was
+
+        compiled and, for imported rules, replayed through its connector and the
+
+        engine and watched to fire. It is not a claim that a rule detects an attack.'
+      operationId: executable_gap_api_v1_marketplace_executable_gap_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Executable Gap Api V1 Marketplace Executable Gap Get
       security:
       - HTTPBearer: []
   /api/v1/mcp-servers:
@@ -12299,6 +13991,110 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/hosts/inventory:
+    get:
+      tags:
+      - hosts
+      summary: Hosts that sent telemetry, the collectors that relayed it, and expected
+        sources' status
+      operationId: get_host_inventory_api_v1_hosts_inventory_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: hours
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 720
+          minimum: 1
+          default: 24
+          title: Hours
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+          default: ''
+          title: Q
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000
+          minimum: 1
+          default: 200
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Host Inventory Api V1 Hosts Inventory Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/hosts/expected:
+    post:
+      tags:
+      - hosts
+      summary: Register a host or collector that should report
+      operationId: post_expected_source_api_v1_hosts_expected_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpectedSourceIn'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Post Expected Source Api V1 Hosts Expected Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/hosts/expected/{expected_id}:
+    delete:
+      tags:
+      - hosts
+      summary: Stop expecting a host or collector
+      operationId: delete_expected_source_api_v1_hosts_expected__expected_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: expected_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Expected Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/investigations:
     get:
       tags:
@@ -13954,6 +15750,47 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
       security:
       - HTTPBearer: []
+  /api/v1/settings/notifications/slack:
+    get:
+      tags:
+      - notifications
+      summary: Get Slack Settings
+      operationId: get_slack_settings_api_v1_settings_notifications_slack_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlackSettings'
+      security:
+      - HTTPBearer: []
+    put:
+      tags:
+      - notifications
+      summary: Put Slack Settings
+      operationId: put_slack_settings_api_v1_settings_notifications_slack_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlackSettingsUpdate'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlackSettings'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
   /api/v1/operating-model/shifts:
     get:
       tags:
@@ -14472,6 +16309,47 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/approvals/{approval_id}/escalate:
+    post:
+      tags:
+      - responder
+      - approvals
+      summary: Escalate Approval
+      description: 'Put an approval nobody has answered in front of the tenant''s
+        admins.
+
+
+        Called by the agents service when a containment approval passes its
+
+        escalation time. Idempotent: an approval escalated once is not escalated
+
+        again, and one already decided is left alone (409), because a push that
+
+        says "please decide" about something decided is noise at the worst time.'
+      operationId: escalate_approval_api_v1_approvals__approval_id__escalate_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: approval_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Approval Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/approvals/{approval_id}/decide:
     post:
       tags:
@@ -14517,6 +16395,175 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApprovalResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/forensics/artifacts:
+    get:
+      tags:
+      - forensics
+      summary: Artifacts a forensic collection may schedule
+      operationId: list_forensic_artifacts_api_v1_forensics_artifacts_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response List Forensic Artifacts Api V1 Forensics Artifacts
+                  Get
+      security:
+      - HTTPBearer: []
+  /api/v1/cases/{case_id}/forensics/plan:
+    get:
+      tags:
+      - forensics
+      summary: What a collection on this case would gather
+      operationId: plan_forensic_collection_api_v1_cases__case_id__forensics_plan_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: case_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Case Id
+      - name: os
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          default: ''
+          title: Os
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Plan Forensic Collection Api V1 Cases  Case Id  Forensics
+                  Plan Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/cases/{case_id}/forensics/collections:
+    get:
+      tags:
+      - forensics
+      summary: Forensic collections requested on this case
+      operationId: list_forensic_collections_api_v1_cases__case_id__forensics_collections_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: case_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Case Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response List Forensic Collections Api V1 Cases  Case Id  Forensics
+                  Collections Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - forensics
+      summary: Request a forensic collection; it runs once another analyst approves
+        it
+      operationId: request_forensic_collection_api_v1_cases__case_id__forensics_collections_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: case_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Case Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForensicCollectionRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Request Forensic Collection Api V1 Cases  Case Id  Forensics
+                  Collections Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/forensics/collections/{approval_id}:
+    get:
+      tags:
+      - forensics
+      summary: State and results of a forensic collection
+      operationId: read_forensic_collection_api_v1_forensics_collections__approval_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: approval_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Approval Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 25
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Read Forensic Collection Api V1 Forensics Collections  Approval
+                  Id  Get
         '422':
           description: Validation Error
           content:
@@ -15010,6 +17057,29 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/live-actions/cloud-matrix:
+    get:
+      tags:
+      - actions
+      summary: Cloud containment parity on AWS, Azure and GCP
+      description: 'Each response outcome with the verb that performs it on each cloud.
+
+
+        Availability comes from the actions service''s own discovery response,
+
+        so a cell is available only when that service has the executor
+
+        registered. The declaration is the actions service''s, vendored.'
+      operationId: cloud_matrix_api_v1_live_actions_cloud_matrix_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                title: Response Cloud Matrix Api V1 Live Actions Cloud Matrix Get
+      security:
+      - HTTPBearer: []
   /api/v1/live-actions/by-capability/{capability}:
     get:
       tags:
@@ -16660,6 +18730,110 @@ paths:
                 $ref: '#/components/schemas/PortfolioSummaryOut'
       security:
       - HTTPBearer: []
+  /api/v1/mssp/portfolio/agentic-clusters:
+    get:
+      tags:
+      - mssp
+      summary: List Portfolio Agentic Clusters
+      description: 'One AI attack agent across the portfolio: which customers, in
+        what order, and who it has not reached yet.'
+      operationId: list_portfolio_agentic_clusters_api_v1_mssp_portfolio_agentic_clusters_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: hours
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 720
+          minimum: 1
+          default: 168
+          title: Hours
+      - name: min_tenants
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000
+          minimum: 1
+          description: Only agents seen in at least this many customers.
+          default: 2
+          title: Min Tenants
+        description: Only agents seen in at least this many customers.
+      - name: tenant_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: array
+            items:
+              type: string
+              format: uuid
+          - type: 'null'
+          title: Tenant Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response List Portfolio Agentic Clusters Api V1 Mssp Portfolio
+                  Agentic Clusters Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/mssp/portfolio/hosts:
+    get:
+      tags:
+      - mssp
+      summary: List Portfolio Hosts
+      description: Hosts that sent telemetry, per customer. The same name in two customers
+        is two hosts.
+      operationId: list_portfolio_hosts_api_v1_mssp_portfolio_hosts_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: hours
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 720
+          minimum: 1
+          default: 24
+          title: Hours
+      - name: tenant_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: array
+            items:
+              type: string
+              format: uuid
+          - type: 'null'
+          title: Tenant Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response List Portfolio Hosts Api V1 Mssp Portfolio Hosts Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/mssp/tenants:
     get:
       tags:
@@ -17751,6 +19925,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/feedback/learning-curve:
+    get:
+      tags:
+      - feedback
+      summary: Analyst-replaced verdicts and memory written, per month
+      operationId: get_learning_curve_api_v1_feedback_learning_curve_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: months
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 24
+          minimum: 2
+          description: Calendar months to show, the current one included.
+          default: 6
+          title: Months
+        description: Calendar months to show, the current one included.
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningCurveOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/autonomy-policy:
     get:
       tags:
@@ -18250,6 +20457,146 @@ paths:
       responses:
         '204':
           description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/expected-activity:
+    get:
+      tags:
+      - expected-activity
+      summary: List Expected Activity
+      description: Every duty this tenant recorded, enabled, disabled and expired.
+      operationId: list_expected_activity_api_v1_expected_activity_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/DutyOut'
+                type: array
+                title: Response List Expected Activity Api V1 Expected Activity Get
+      security:
+      - HTTPBearer: []
+    post:
+      tags:
+      - expected-activity
+      summary: Create Expected Activity
+      operationId: create_expected_activity_api_v1_expected_activity_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DutyIn'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DutyOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/expected-activity/{duty_id}:
+    put:
+      tags:
+      - expected-activity
+      summary: Update Expected Activity
+      description: Replace a duty. Its version increments, so verdicts that used the
+        old one keep citing it.
+      operationId: update_expected_activity_api_v1_expected_activity__duty_id__put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: duty_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Duty Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DutyIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DutyOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - expected-activity
+      summary: Delete Expected Activity
+      operationId: delete_expected_activity_api_v1_expected_activity__duty_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: duty_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Duty Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/expected-activity/preview:
+    get:
+      tags:
+      - expected-activity
+      summary: Preview Expected Activity
+      description: What triage would conclude about this tenant's stored finding with
+        the duties as they are now.
+      operationId: preview_expected_activity_api_v1_expected_activity_preview_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: alert_id
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Alert Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Preview Expected Activity Api V1 Expected Activity
+                  Preview Get
         '422':
           description: Validation Error
           content:
@@ -21116,6 +23463,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/threat-intel/feed-value:
+    get:
+      tags:
+      - threat-intel
+      summary: Hits, false positives and a suggestion per intel feed
+      operationId: get_feed_value_api_v1_threat_intel_feed_value_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 365
+          minimum: 1
+          description: Window of alerts to score, in days.
+          default: 30
+          title: Days
+        description: Window of alerts to score, in days.
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedValueReport'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/vuln-intel/vulnerabilities:
     get:
       tags:
@@ -23187,6 +25567,343 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
       security:
       - HTTPBearer: []
+  /api/v1/security-lake/settings:
+    get:
+      tags:
+      - integrations
+      summary: Where this tenant's findings are delivered in Security Lake
+      operationId: get_settings_api_v1_security_lake_settings_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Settings Api V1 Security Lake Settings Get
+      security:
+      - HTTPBearer: []
+    put:
+      tags:
+      - integrations
+      summary: Set the Security Lake custom source for this tenant
+      operationId: put_settings_api_v1_security_lake_settings_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/app__api__v1__endpoints__security_lake__SettingsIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Put Settings Api V1 Security Lake Settings Put
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/security-lake/deliveries:
+    get:
+      tags:
+      - integrations
+      summary: Objects delivered to Security Lake, and failures
+      operationId: list_deliveries_api_v1_security_lake_deliveries_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 50
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response List Deliveries Api V1 Security Lake Deliveries Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/security-lake/deliveries/run:
+    post:
+      tags:
+      - integrations
+      summary: Deliver changed findings to Security Lake now
+      operationId: run_delivery_api_v1_security_lake_deliveries_run_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Run Delivery Api V1 Security Lake Deliveries Run Post
+      security:
+      - HTTPBearer: []
+  /api/v1/governance/residency:
+    get:
+      tags:
+      - governance
+      summary: This tenant's data region and where its data can go
+      operationId: get_residency_api_v1_governance_residency_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Residency Api V1 Governance Residency Get
+      security:
+      - HTTPBearer: []
+    put:
+      tags:
+      - governance
+      summary: Set this tenant's data region and switch enforcement
+      operationId: put_residency_api_v1_governance_residency_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResidencyIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Put Residency Api V1 Governance Residency Put
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/governance/residency/violations:
+    get:
+      tags:
+      - governance
+      summary: Refusals made to keep this tenant's data in region
+      operationId: list_violations_api_v1_governance_residency_violations_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 100
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response List Violations Api V1 Governance Residency Violations
+                  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/community/precision/sharing:
+    get:
+      tags:
+      - detections
+      summary: Whether this tenant shares rule precision, and the exchange state
+      operationId: get_sharing_api_v1_community_precision_sharing_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Sharing Api V1 Community Precision Sharing Get
+      security:
+      - HTTPBearer: []
+    put:
+      tags:
+      - detections
+      summary: Opt this tenant in or out of sharing rule precision
+      operationId: put_sharing_api_v1_community_precision_sharing_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SharingIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Put Sharing Api V1 Community Precision Sharing Put
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/community/precision/preview:
+    get:
+      tags:
+      - detections
+      summary: Exactly what this tenant would add to the deployment's contribution
+      operationId: preview_api_v1_community_precision_preview_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Preview Api V1 Community Precision Preview Get
+      security:
+      - HTTPBearer: []
+  /api/v1/community/precision/rules:
+    get:
+      tags:
+      - detections
+      summary: This tenant's rule precision beside the community figure
+      operationId: rules_api_v1_community_precision_rules_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Rules Api V1 Community Precision Rules Get
+      security:
+      - HTTPBearer: []
+  /api/v1/community/precision/exchange:
+    post:
+      tags:
+      - detections
+      summary: Publish this deployment's contribution and fetch community figures
+        now
+      operationId: exchange_now_api_v1_community_precision_exchange_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Exchange Now Api V1 Community Precision Exchange Post
+      security:
+      - HTTPBearer: []
+  /api/v1/community/precision/submissions:
+    post:
+      tags:
+      - detections
+      summary: 'Collector: accept one deployment''s contribution'
+      operationId: submit_api_v1_community_precision_submissions_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              title: Body
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Submit Api V1 Community Precision Submissions Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/community/precision:
+    get:
+      tags:
+      - detections
+      summary: 'Collector: pooled rule precision across deployments'
+      operationId: pooled_api_v1_community_precision_get
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Pooled Api V1 Community Precision Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/deployment/config:
     get:
       tags:
@@ -23252,15 +25969,26 @@ paths:
       tags:
       - Deployment
       summary: Create Airgap Bundle
-      description: Trigger creation of an offline update bundle for air-gapped deployments.
+      description: 'Refuse offline bundle creation until a component accepts the work.
+
+
+        This route previously returned 202 with a generated job ID and
+
+        ``status="queued"``, but no store, worker or queue ever received the work
+
+        and there is no job lookup to correlate against. Returning 202 here would
+
+        promise an artifact nothing can produce, so the request fails explicitly
+
+        until a real producer exists.'
       operationId: create_airgap_bundle_api_v1_deployment_airgap_bundle_post
       responses:
-        '202':
-          description: Successful Response
+        '501':
+          description: 'Offline bundle creation is unavailable: this release has no
+            bundle producer, so no job was created or queued.'
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/BundleJob'
+              schema: {}
       security:
       - HTTPBearer: []
   /api/v1/system/version:
@@ -24240,6 +26968,50 @@ paths:
                   Get
       security:
       - HTTPBearer: []
+  /api/v1/lake/iceberg:
+    get:
+      tags:
+      - lake
+      summary: The tenant's archive as an Apache Iceberg table
+      description: 'Where the table''s metadata is, which months it holds, and how
+        to read it.
+
+
+        ``metadataLocation`` is null until a verified month has been added. Any
+
+        Iceberg engine can read the table from that location with read access to
+
+        the bucket; nothing in AiSOC has to be running.'
+      operationId: get_archive_iceberg_api_v1_lake_iceberg_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Archive Iceberg Api V1 Lake Iceberg Get
+      security:
+      - HTTPBearer: []
+  /api/v1/lake/iceberg/register:
+    post:
+      tags:
+      - lake
+      summary: Add every verified month the Iceberg table lacks
+      operationId: register_archive_iceberg_api_v1_lake_iceberg_register_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Register Archive Iceberg Api V1 Lake Iceberg Register
+                  Post
+      security:
+      - HTTPBearer: []
   /api/v1/waitlist/signup:
     post:
       tags:
@@ -24657,6 +27429,765 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
       security:
       - HTTPBearer: []
+  /api/v1/cases/{case_id}/shares:
+    post:
+      tags:
+      - cases
+      summary: Share a case outside the tenant
+      operationId: create_share_api_v1_cases__case_id__shares_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: case_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Case Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShareIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareCreated'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - cases
+      summary: List a case's outside shares
+      operationId: list_shares_api_v1_cases__case_id__shares_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: case_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Case Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ShareOut'
+                title: Response List Shares Api V1 Cases  Case Id  Shares Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/cases/{case_id}/shares/{share_id}:
+    delete:
+      tags:
+      - cases
+      summary: Revoke an outside share
+      operationId: revoke_share_api_v1_cases__case_id__shares__share_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: case_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Case Id
+      - name: share_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Share Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/shared/case:
+    get:
+      tags:
+      - cases
+      summary: A shared case, as its link allows
+      operationId: read_shared_case_api_v1_shared_case_get
+      parameters:
+      - name: X-AiSOC-Share-Token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Aisoc-Share-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Read Shared Case Api V1 Shared Case Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/shared/case/comments:
+    post:
+      tags:
+      - cases
+      summary: Comment on a shared case
+      operationId: comment_on_shared_case_api_v1_shared_case_comments_post
+      parameters:
+      - name: X-AiSOC-Share-Token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Aisoc-Share-Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SharedCommentIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Comment On Shared Case Api V1 Shared Case Comments
+                  Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/ai-security/aisoc-agents:
+    get:
+      tags:
+      - ai-estate
+      summary: Aisoc Agents Observed
+      description: The agents AiSOC runs, watched by the AI runtime rules it ships.
+      operationId: aisoc_agents_observed_api_v1_ai_security_aisoc_agents_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Recent alerts to return.
+          default: 20
+          title: Limit
+        description: Recent alerts to return.
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AisocAgentsObserved'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/ai-security/mcp-gateway/policies:
+    get:
+      tags:
+      - ai-estate
+      summary: List Policies
+      operationId: list_policies_api_v1_ai_security_mcp_gateway_policies_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyList'
+      security:
+      - HTTPBearer: []
+  /api/v1/ai-security/mcp-gateway/policies/{agent_id}:
+    get:
+      tags:
+      - ai-estate
+      summary: Get Policy
+      description: The policy the gateway enforces for one agent. 404 means no tools.
+      operationId: get_policy_api_v1_ai_security_mcp_gateway_policies__agent_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: agent_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Agent Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    put:
+      tags:
+      - ai-estate
+      summary: Put Policy
+      operationId: put_policy_api_v1_ai_security_mcp_gateway_policies__agent_id__put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: agent_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Agent Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - ai-estate
+      summary: Delete Policy
+      description: Remove an agent's policy. The gateway then allows it no tools.
+      operationId: delete_policy_api_v1_ai_security_mcp_gateway_policies__agent_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: agent_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Agent Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/training/scenarios:
+    get:
+      tags:
+      - training
+      summary: Closed incidents with a recorded outcome, to train on
+      operationId: list_scenarios_api_v1_training_scenarios_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response List Scenarios Api V1 Training Scenarios Get
+      security:
+      - HTTPBearer: []
+  /api/v1/training/attempts:
+    post:
+      tags:
+      - training
+      summary: Start a blind re-run of a closed incident
+      operationId: start_attempt_api_v1_training_attempts_post
+      security:
+      - HTTPBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttemptIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Start Attempt Api V1 Training Attempts Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - training
+      summary: 'Training attempts: yours, or the team''s'
+      operationId: list_attempts_api_v1_training_attempts_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: scope
+        in: query
+        required: false
+        schema:
+          enum:
+          - mine
+          - team
+          type: string
+          default: mine
+          title: Scope
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 100
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response List Attempts Api V1 Training Attempts Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/training/attempts/{attempt_id}:
+    get:
+      tags:
+      - training
+      summary: One of your attempts, with its scenario
+      operationId: get_attempt_api_v1_training_attempts__attempt_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: attempt_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Attempt Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Attempt Api V1 Training Attempts  Attempt Id  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/training/attempts/{attempt_id}/submit:
+    post:
+      tags:
+      - training
+      summary: Submit your answers and see how they compare
+      operationId: submit_attempt_api_v1_training_attempts__attempt_id__submit_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: attempt_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Attempt Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswersIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Submit Attempt Api V1 Training Attempts  Attempt Id  Submit
+                  Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/intel-actions/settings:
+    get:
+      tags:
+      - threat-intel
+      summary: Which intel-driven responses are on for this tenant
+      operationId: get_settings_api_v1_intel_actions_settings_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Settings Api V1 Intel Actions Settings Get
+      security:
+      - HTTPBearer: []
+    put:
+      tags:
+      - threat-intel
+      summary: Switch the intel-driven responses
+      operationId: put_settings_api_v1_intel_actions_settings_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/app__api__v1__endpoints__intel_actions__SettingsIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Put Settings Api V1 Intel Actions Settings Put
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/intel-actions:
+    get:
+      tags:
+      - threat-intel
+      summary: What threat intelligence led to
+      operationId: list_actions_api_v1_intel_actions_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 100
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response List Actions Api V1 Intel Actions Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/intel-actions/evaluate/{alert_id}:
+    post:
+      tags:
+      - threat-intel
+      summary: Act on one alert's intelligence now
+      operationId: evaluate_api_v1_intel_actions_evaluate__alert_id__post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: alert_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Alert Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Evaluate Api V1 Intel Actions Evaluate  Alert Id  Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/a2a:
+    post:
+      tags:
+      - a2a
+      summary: A2A JSON-RPC endpoint (protocol 1.0)
+      operationId: a2a_rpc_api_v1_a2a_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+      security:
+      - HTTPBearer: []
+  /api/v1/a2a/remote-agents:
+    get:
+      tags:
+      - a2a
+      summary: List Remote Agents
+      operationId: list_remote_agents_api_v1_a2a_remote_agents_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/RemoteAgentOut'
+                type: array
+                title: Response List Remote Agents Api V1 A2A Remote Agents Get
+      security:
+      - HTTPBearer: []
+    post:
+      tags:
+      - a2a
+      summary: Register Remote Agent
+      operationId: register_remote_agent_api_v1_a2a_remote_agents_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoteAgentIn'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoteAgentOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/a2a/remote-agents/{agent_id}:
+    delete:
+      tags:
+      - a2a
+      summary: Delete Remote Agent
+      operationId: delete_remote_agent_api_v1_a2a_remote_agents__agent_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: agent_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Agent Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/a2a/remote-agents/{agent_id}/delegations:
+    post:
+      tags:
+      - a2a
+      summary: Delegate
+      operationId: delegate_api_v1_a2a_remote_agents__agent_id__delegations_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: agent_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Agent Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DelegationIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/A2aDelegationOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/a2a/delegations:
+    get:
+      tags:
+      - a2a
+      summary: List Delegations
+      operationId: list_delegations_api_v1_a2a_delegations_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: case_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Case Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 50
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/A2aDelegationOut'
+                title: Response List Delegations Api V1 A2A Delegations Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/a2a/delegations/{delegation_id}/refresh:
+    post:
+      tags:
+      - a2a
+      summary: Refresh Delegation
+      description: Ask the remote agent where its task stands, and record the answer.
+      operationId: refresh_delegation_api_v1_a2a_delegations__delegation_id__refresh_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: delegation_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Delegation Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/A2aDelegationOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/ai-chat-compliance/config:
     get:
       tags:
@@ -25057,6 +28588,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/performance/scale-report:
+    get:
+      tags:
+      - performance
+      summary: Get Scale Report
+      description: 'The dated scale report built from the committed performance results.
+
+
+        Not a service-level objective. Figures no run measured, including the
+
+        compute cost per GB and the reference-hardware run until one is
+
+        committed, are reported as not measured with the reason.'
+      operationId: get_scale_report_api_v1_performance_scale_report_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Scale Report Api V1 Performance Scale Report Get
+      security:
+      - HTTPBearer: []
+  /.well-known/agent-card.json:
+    get:
+      tags:
+      - a2a
+      summary: AiSOC's A2A Agent Card
+      description: 'Public by design: a card says what the agent can do and how to
+        authenticate, nothing more.'
+      operationId: agent_card__well_known_agent_card_json_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Agent Card  Well Known Agent Card Json Get
   /auth/saml/login:
     get:
       tags:
@@ -25889,6 +29462,63 @@ paths:
       - HTTPBearer: []
 components:
   schemas:
+    A2aDelegationOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        remoteAgentId:
+          type: string
+          title: Remoteagentid
+        caseId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Caseid
+        requestText:
+          type: string
+          title: Requesttext
+        remoteTaskId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Remotetaskid
+        contextId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Contextid
+        state:
+          type: string
+          title: State
+        responseText:
+          type: string
+          title: Responsetext
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+        createdAt:
+          type: string
+          title: Createdat
+        updatedAt:
+          type: string
+          title: Updatedat
+      type: object
+      required:
+      - id
+      - remoteAgentId
+      - caseId
+      - requestText
+      - remoteTaskId
+      - contextId
+      - state
+      - responseText
+      - error
+      - createdAt
+      - updatedAt
+      title: A2aDelegationOut
     AcknowledgeRequest:
       properties:
         note:
@@ -26563,6 +30193,39 @@ components:
       - threat_intel_age_hours
       - checks
       title: AirgapStatus
+    AisocAgentsObserved:
+      properties:
+        connectorId:
+          type: string
+          title: Connectorid
+        seen:
+          type: boolean
+          title: Seen
+          description: False until the first event from AiSOC's own agents has been
+            recorded for this tenant.
+        agents:
+          items:
+            $ref: '#/components/schemas/ObservedAgent'
+          type: array
+          title: Agents
+        rules:
+          items:
+            $ref: '#/components/schemas/RuleCount'
+          type: array
+          title: Rules
+        recentAlerts:
+          items:
+            $ref: '#/components/schemas/ObservedAlert'
+          type: array
+          title: Recentalerts
+      type: object
+      required:
+      - connectorId
+      - seen
+      - agents
+      - rules
+      - recentAlerts
+      title: AisocAgentsObserved
     AlertBulkCloseRequest:
       properties:
         alert_ids:
@@ -26737,6 +30400,12 @@ components:
           - type: string
           - type: 'null'
           title: Disposition
+        expected_activity:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Expected Activity
         src_ip_class:
           anyOf:
           - type: string
@@ -27205,6 +30874,12 @@ components:
           - type: string
           - type: 'null'
           title: Disposition
+        expected_activity:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Expected Activity
         src_ip_class:
           anyOf:
           - type: string
@@ -27459,6 +31134,70 @@ components:
       additionalProperties: false
       type: object
       title: AlertUpdateRequest
+    AnswersIn:
+      properties:
+        verdict:
+          type: string
+          enum:
+          - true_positive
+          - false_positive
+          title: Verdict
+        severity:
+          type: string
+          enum:
+          - info
+          - low
+          - medium
+          - high
+          - critical
+          title: Severity
+        techniques:
+          items:
+            type: string
+          type: array
+          maxItems: 50
+          title: Techniques
+        actions:
+          items:
+            type: string
+          type: array
+          maxItems: 50
+          title: Actions
+        notes:
+          anyOf:
+          - type: string
+            maxLength: 5000
+          - type: 'null'
+          title: Notes
+      type: object
+      required:
+      - verdict
+      - severity
+      title: AnswersIn
+    ApiInventoryIn:
+      properties:
+        host:
+          type: string
+          maxLength: 253
+          minLength: 1
+          title: Host
+        path_template:
+          type: string
+          maxLength: 600
+          minLength: 1
+          title: Path Template
+          description: e.g. /api/v2/orders/{id}
+        note:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Note
+      type: object
+      required:
+      - host
+      - path_template
+      title: ApiInventoryIn
     ApiKeyOut:
       properties:
         id:
@@ -27736,6 +31475,12 @@ components:
             format: date-time
           - type: 'null'
           title: Expires At
+        escalated_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Escalated At
         created_at:
           type: string
           format: date-time
@@ -28333,6 +32078,37 @@ components:
       - node_count
       - edge_count
       title: AttackPathResponse
+    AttackerViewSettingsIn:
+      properties:
+        enabled:
+          type: boolean
+          title: Enabled
+        interval_hours:
+          type: integer
+          maximum: 168.0
+          minimum: 1.0
+          title: Interval Hours
+          default: 24
+        run_sweep:
+          type: boolean
+          title: Run Sweep
+          description: Re-run the missing-login sweep first, when the deployment allows
+            probing.
+          default: true
+      type: object
+      required:
+      - enabled
+      title: AttackerViewSettingsIn
+    AttemptIn:
+      properties:
+        caseId:
+          type: string
+          format: uuid
+          title: Caseid
+      type: object
+      required:
+      - caseId
+      title: AttemptIn
     AuditEventListResponse:
       properties:
         items:
@@ -28508,6 +32284,50 @@ components:
       - access_token
       - refresh_token
       title: AuthenticateFinishResponse
+    AuthorisedTestIn:
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Name
+        tester:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Tester
+          description: Who runs the test, as the tenant knows them.
+        source_networks:
+          items:
+            type: string
+          type: array
+          maxItems: 50
+          minItems: 1
+          title: Source Networks
+        target_patterns:
+          items:
+            type: string
+          type: array
+          maxItems: 50
+          minItems: 1
+          title: Target Patterns
+        starts_at:
+          type: string
+          format: date-time
+          title: Starts At
+        ends_at:
+          type: string
+          format: date-time
+          title: Ends At
+      type: object
+      required:
+      - name
+      - tester
+      - source_networks
+      - target_patterns
+      - starts_at
+      - ends_at
+      title: AuthorisedTestIn
     AutoSuggestResponse:
       properties:
         window_days:
@@ -28915,6 +32735,19 @@ components:
         ``ruleIds`` are accepted as plain strings so the frontend can pass the
 
         same IDs it already renders from ``GET /rules`` without parsing UUIDs.'
+    BulkToggleRefusal:
+      properties:
+        id:
+          type: string
+          title: Id
+        reason:
+          type: string
+          title: Reason
+      type: object
+      required:
+      - id
+      - reason
+      title: BulkToggleRefusal
     BulkToggleResponse:
       properties:
         updated:
@@ -28925,6 +32758,11 @@ components:
             type: string
           type: array
           title: Skipped
+        refused:
+          items:
+            $ref: '#/components/schemas/BulkToggleRefusal'
+          type: array
+          title: Refused
       type: object
       required:
       - updated
@@ -28993,33 +32831,6 @@ components:
       - updated_count
       - changes
       title: BulkTriageResponse
-    BundleJob:
-      properties:
-        job_id:
-          type: string
-          title: Job Id
-        status:
-          type: string
-          title: Status
-        created_at:
-          type: string
-          title: Created At
-        estimated_size_mb:
-          type: integer
-          title: Estimated Size Mb
-        includes:
-          items:
-            type: string
-          type: array
-          title: Includes
-      type: object
-      required:
-      - job_id
-      - status
-      - created_at
-      - estimated_size_mb
-      - includes
-      title: BundleJob
     BundleListResponse:
       properties:
         items:
@@ -30549,6 +34360,13 @@ components:
             type: array
           - type: 'null'
           title: Allowed Capabilities
+        credential_role:
+          type: string
+          enum:
+          - telemetry
+          - response
+          title: Credential Role
+          default: response
         freshness:
           anyOf:
           - $ref: '#/components/schemas/FreshnessSLOResponse'
@@ -30642,6 +34460,216 @@ components:
       - uploads_enabled
       - consent_text
       title: ConsentResponse
+    ContainSecretIn:
+      properties:
+        secret_type:
+          type: string
+          maxLength: 100
+          title: Secret Type
+        target:
+          type: string
+          maxLength: 400
+          minLength: 1
+          title: Target
+          description: The key's id, or for GitHub the token itself.
+        params:
+          additionalProperties:
+            type: string
+          type: object
+          maxProperties: 4
+          title: Params
+          description: e.g. user_name for AWS, project_id for OpenAI.
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Reason
+      type: object
+      required:
+      - secret_type
+      - target
+      - reason
+      title: ContainSecretIn
+    ContainmentActionReport:
+      properties:
+        capability:
+          type: string
+          maxLength: 40
+          title: Capability
+        executed:
+          type: boolean
+          title: Executed
+          default: false
+        status:
+          type: string
+          maxLength: 40
+          title: Status
+          default: ''
+        vendor_id:
+          type: string
+          maxLength: 64
+          title: Vendor Id
+          default: ''
+        rollback_data:
+          additionalProperties:
+            anyOf:
+            - type: string
+            - type: integer
+            - type: 'null'
+          type: object
+          maxProperties: 12
+          title: Rollback Data
+      type: object
+      required:
+      - capability
+      title: ContainmentActionReport
+    ContainmentDecisionIn:
+      properties:
+        rule_id:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Rule Id
+        src_ip:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Src Ip
+        hostname:
+          anyOf:
+          - type: string
+            maxLength: 320
+          - type: 'null'
+          title: Hostname
+        host:
+          anyOf:
+          - type: string
+            maxLength: 320
+          - type: 'null'
+          title: Host
+        dst_ip:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Dst Ip
+        domain:
+          anyOf:
+          - type: string
+            maxLength: 320
+          - type: 'null'
+          title: Domain
+        username:
+          anyOf:
+          - type: string
+            maxLength: 320
+          - type: 'null'
+          title: Username
+        user:
+          anyOf:
+          - type: string
+            maxLength: 320
+          - type: 'null'
+          title: User
+      type: object
+      title: ContainmentDecisionIn
+    ContainmentPolicyIn:
+      properties:
+        mode:
+          type: string
+          enum:
+          - 'off'
+          - preview
+          - live
+          title: Mode
+        actions:
+          anyOf:
+          - items:
+              type: string
+            type: array
+            maxItems: 8
+          - type: 'null'
+          title: Actions
+          description: A subset of the scenario's allowed actions.
+        require_approval:
+          type: boolean
+          title: Require Approval
+          default: true
+        approval_minutes:
+          type: integer
+          maximum: 1440.0
+          minimum: 1.0
+          title: Approval Minutes
+          default: 15
+        escalate_after_minutes:
+          anyOf:
+          - type: integer
+            maximum: 1440.0
+            minimum: 1.0
+          - type: 'null'
+          title: Escalate After Minutes
+        block_expires_minutes:
+          anyOf:
+          - type: integer
+            maximum: 43200.0
+            minimum: 5.0
+          - type: 'null'
+          title: Block Expires Minutes
+          description: How long a containment block stands before it is released;
+            empty means until removed.
+      type: object
+      required:
+      - mode
+      title: ContainmentPolicyIn
+    ContainmentRunReport:
+      properties:
+        tenant_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Tenant Id
+        alert_id:
+          type: string
+          format: uuid
+          title: Alert Id
+        scenario:
+          type: string
+          maxLength: 64
+          title: Scenario
+        run_id:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Run Id
+        status:
+          type: string
+          enum:
+          - completed
+          - failed
+          - cancelled
+          title: Status
+        actions:
+          items:
+            $ref: '#/components/schemas/ContainmentActionReport'
+          type: array
+          maxItems: 16
+          title: Actions
+        finished_at:
+          type: string
+          format: date-time
+          title: Finished At
+      type: object
+      required:
+      - alert_id
+      - scenario
+      - run_id
+      - status
+      - finished_at
+      title: ContainmentRunReport
+      description: What one live agentic containment run did, sent when the run ends.
     ContentLabelListResponse:
       properties:
         items:
@@ -31339,6 +35367,12 @@ components:
           type: string
           title: Category
           default: custom
+        fixtures:
+          items:
+            $ref: '#/components/schemas/FixtureIn'
+          type: array
+          maxItems: 50
+          title: Fixtures
       type: object
       required:
       - name
@@ -31440,6 +35474,16 @@ components:
             type: string
           type: array
           title: Tags
+        credential_role:
+          type: string
+          enum:
+          - telemetry
+          - response
+          title: Credential Role
+          description: 'telemetry: the credential may perform read-only verbs only,
+            and response verbs are refused with a diagnostic. response: every verb
+            the connector''s executor implements.'
+          default: response
       type: object
       required:
       - name
@@ -31609,6 +35653,12 @@ components:
           type: array
           title: Tags
           default: []
+        fixtures:
+          items:
+            $ref: '#/components/schemas/FixtureIn'
+          type: array
+          maxItems: 50
+          title: Fixtures
       type: object
       required:
       - name
@@ -32198,6 +36248,30 @@ components:
       required:
       - child_tenant_id
       title: DelegationCreate
+    DelegationIn:
+      properties:
+        text:
+          type: string
+          maxLength: 20000
+          minLength: 1
+          title: Text
+        caseId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Caseid
+        contextId:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Contextid
+          description: Continue an earlier exchange with this agent.
+      type: object
+      required:
+      - text
+      title: DelegationIn
     DelegationOut:
       properties:
         child_tenant_id:
@@ -32729,6 +36803,151 @@ components:
       - lowConfidence
       - stale
       title: DriftSummary
+    DutyIn:
+      properties:
+        actor:
+          type: string
+          maxLength: 320
+          minLength: 1
+          title: Actor
+          description: One exact identity, as ingest projects it (e.g. an email).
+        actions:
+          items:
+            type: string
+          type: array
+          maxItems: 50
+          minItems: 1
+          title: Actions
+          description: Exact action names, e.g. group.member.add.
+        target_patterns:
+          items:
+            type: string
+          type: array
+          maxItems: 50
+          minItems: 1
+          title: Target Patterns
+          description: Glob patterns over the target's name or id.
+        target_exclude:
+          items:
+            type: string
+          type: array
+          maxItems: 50
+          title: Target Exclude
+        source_networks:
+          items:
+            type: string
+          type: array
+          maxItems: 50
+          title: Source Networks
+          description: CIDRs the duty is carried out from.
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Reason
+        expires_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Expires At
+        enabled:
+          type: boolean
+          title: Enabled
+          default: true
+      type: object
+      required:
+      - actor
+      - actions
+      - target_patterns
+      - reason
+      title: DutyIn
+    DutyOut:
+      properties:
+        actor:
+          type: string
+          maxLength: 320
+          minLength: 1
+          title: Actor
+          description: One exact identity, as ingest projects it (e.g. an email).
+        actions:
+          items:
+            type: string
+          type: array
+          maxItems: 50
+          minItems: 1
+          title: Actions
+          description: Exact action names, e.g. group.member.add.
+        target_patterns:
+          items:
+            type: string
+          type: array
+          maxItems: 50
+          minItems: 1
+          title: Target Patterns
+          description: Glob patterns over the target's name or id.
+        target_exclude:
+          items:
+            type: string
+          type: array
+          maxItems: 50
+          title: Target Exclude
+        source_networks:
+          items:
+            type: string
+          type: array
+          maxItems: 50
+          title: Source Networks
+          description: CIDRs the duty is carried out from.
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Reason
+        expires_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Expires At
+        enabled:
+          type: boolean
+          title: Enabled
+          default: true
+        id:
+          type: string
+          title: Id
+        version:
+          type: integer
+          title: Version
+        created_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created By
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        expired:
+          type: boolean
+          title: Expired
+      type: object
+      required:
+      - actor
+      - actions
+      - target_patterns
+      - reason
+      - id
+      - version
+      - created_at
+      - updated_at
+      - expired
+      title: DutyOut
     EdgeCreate:
       properties:
         source_id:
@@ -32813,6 +37032,62 @@ components:
       - valid_from
       - created_at
       title: EdgeOut
+    EdgeRuleIn:
+      properties:
+        kind:
+          type: string
+          enum:
+          - fingerprint
+          - virtual_patch
+          title: Kind
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Reason
+        fingerprint:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Fingerprint
+          description: JA4 or JA3, for kind=fingerprint.
+        host:
+          anyOf:
+          - type: string
+            maxLength: 253
+          - type: 'null'
+          title: Host
+          description: The host to patch, for kind=virtual_patch.
+        path:
+          anyOf:
+          - type: string
+            maxLength: 256
+          - type: 'null'
+          title: Path
+          description: The path prefix to close, for kind=virtual_patch.
+        methods:
+          anyOf:
+          - items:
+              type: string
+            type: array
+            maxItems: 7
+          - type: 'null'
+          title: Methods
+          description: Only these methods; all when empty.
+        expires_minutes:
+          anyOf:
+          - type: integer
+            maximum: 43200.0
+            minimum: 5.0
+          - type: 'null'
+          title: Expires Minutes
+          description: Remove the rule after this long.
+      type: object
+      required:
+      - kind
+      - reason
+      title: EdgeRuleIn
     EffectiveAutonomy:
       properties:
         tier:
@@ -33702,6 +37977,84 @@ components:
       - status
       - created_at
       title: EvidenceResponse
+    ExceptionDraft:
+      properties:
+        conditions:
+          patternProperties:
+            ^[a-zA-Z0-9_@.:-]{1,128}$:
+              anyOf:
+              - type: string
+                maxLength: 256
+                minLength: 1
+                pattern: \S
+              - type: boolean
+              - type: integer
+          type: object
+          maxProperties: 16
+          minProperties: 1
+          title: Conditions
+        expires_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Expires At
+        name:
+          type: string
+          maxLength: 256
+          minLength: 1
+          pattern: \S
+          title: Name
+        reason:
+          type: string
+          maxLength: 256
+          minLength: 1
+          pattern: \S
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+      - conditions
+      - name
+      - reason
+      title: ExceptionDraft
+    ExceptionPreview:
+      properties:
+        conditions:
+          patternProperties:
+            ^[a-zA-Z0-9_@.:-]{1,128}$:
+              anyOf:
+              - type: string
+                maxLength: 256
+                minLength: 1
+                pattern: \S
+              - type: boolean
+              - type: integer
+          type: object
+          maxProperties: 16
+          minProperties: 1
+          title: Conditions
+        expires_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Expires At
+        name:
+          type: string
+          title: Name
+          default: ''
+        reason:
+          type: string
+          title: Reason
+          default: ''
+      additionalProperties: false
+      type: object
+      required:
+      - conditions
+      title: ExceptionPreview
+      description: Only the conditions affect historical matches. Accept older clients'
+        full drafts.
     ExecuteRuleRequest:
       properties:
         events:
@@ -33795,6 +38148,35 @@ components:
       title: ExecutionSwitchesUpdate
       description: Only the fields present are changed. ``null`` clears the tenant
         setting.
+    ExpectedSourceIn:
+      properties:
+        kind:
+          type: string
+          enum:
+          - host
+          - collector
+          title: Kind
+        name:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Name
+        stale_after_minutes:
+          type: integer
+          maximum: 10080.0
+          minimum: 5.0
+          title: Stale After Minutes
+          default: 60
+        note:
+          type: string
+          maxLength: 500
+          title: Note
+          default: ''
+      type: object
+      required:
+      - kind
+      - name
+      title: ExpectedSourceIn
     ExplainResponse:
       properties:
         run:
@@ -34149,6 +38531,84 @@ components:
       - is_enabled
       - created_at
       title: FeedOut
+    FeedValueOut:
+      properties:
+        source:
+          type: string
+          title: Source
+        subscribed:
+          type: boolean
+          title: Subscribed
+        indicators:
+          type: integer
+          title: Indicators
+        indicators_marked_false_positive:
+          type: integer
+          title: Indicators Marked False Positive
+        alerts_matched:
+          type: integer
+          title: Alerts Matched
+        alerts_decided:
+          type: integer
+          title: Alerts Decided
+        alerts_confirmed:
+          type: integer
+          title: Alerts Confirmed
+        alerts_noise:
+          type: integer
+          title: Alerts Noise
+        precision:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Precision
+        precision_note:
+          type: string
+          title: Precision Note
+        suggestion:
+          type: string
+          title: Suggestion
+        reason:
+          type: string
+          title: Reason
+      type: object
+      required:
+      - source
+      - subscribed
+      - indicators
+      - indicators_marked_false_positive
+      - alerts_matched
+      - alerts_decided
+      - alerts_confirmed
+      - alerts_noise
+      - precision
+      - precision_note
+      - suggestion
+      - reason
+      title: FeedValueOut
+    FeedValueReport:
+      properties:
+        window_days:
+          type: integer
+          title: Window Days
+        min_decided_for_precision:
+          type: integer
+          title: Min Decided For Precision
+        attribution_note:
+          type: string
+          title: Attribution Note
+        feeds:
+          items:
+            $ref: '#/components/schemas/FeedValueOut'
+          type: array
+          title: Feeds
+      type: object
+      required:
+      - window_days
+      - min_decided_for_precision
+      - attribution_note
+      - feeds
+      title: FeedValueReport
     FieldCoverage:
       properties:
         field:
@@ -34357,6 +38817,93 @@ components:
       - credential
       - challenge
       title: FinishRequest
+    FixtureIn:
+      properties:
+        kind:
+          type: string
+          enum:
+          - positive
+          - negative
+          title: Kind
+        event:
+          additionalProperties: true
+          type: object
+          title: Event
+        label:
+          type: string
+          maxLength: 200
+          title: Label
+          default: ''
+      additionalProperties: false
+      type: object
+      required:
+      - kind
+      - event
+      title: FixtureIn
+      description: One fixture as a caller supplies it.
+    FixturesResponse:
+      properties:
+        rule_id:
+          type: string
+          title: Rule Id
+        status:
+          type: string
+          title: Status
+        fixtures:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Fixtures
+        positive:
+          type: integer
+          title: Positive
+        negative:
+          type: integer
+          title: Negative
+        evaluation:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Evaluation
+      type: object
+      required:
+      - rule_id
+      - status
+      - fixtures
+      - positive
+      - negative
+      - evaluation
+      title: FixturesResponse
+    ForensicCollectionRequest:
+      properties:
+        hostname:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Hostname
+        os:
+          type: string
+          maxLength: 20
+          title: Os
+          default: ''
+        artifacts:
+          items:
+            type: string
+          type: array
+          maxItems: 40
+          title: Artifacts
+        reason:
+          type: string
+          maxLength: 2000
+          title: Reason
+          default: ''
+      additionalProperties: false
+      type: object
+      required:
+      - hostname
+      title: ForensicCollectionRequest
     FormatsResponse:
       properties:
         formats:
@@ -34528,6 +39075,11 @@ components:
           type: integer
           title: Hitcount
           default: 0
+        exceptionHits:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Exceptionhits
         isBuiltin:
           type: boolean
           title: Isbuiltin
@@ -36435,6 +40987,32 @@ components:
       - azure-openai
       - none
       title: LLMProvider
+    LabAnswers:
+      properties:
+        verdict:
+          type: string
+          maxLength: 40
+          title: Verdict
+        scenario:
+          type: string
+          maxLength: 60
+          title: Scenario
+        action:
+          type: string
+          maxLength: 40
+          title: Action
+        evidence:
+          items:
+            type: string
+          type: array
+          maxItems: 20
+          title: Evidence
+      type: object
+      required:
+      - verdict
+      - scenario
+      - action
+      title: LabAnswers
     LakeColumnInfo:
       properties:
         name:
@@ -36823,6 +41401,25 @@ components:
         the first event to land. Keeping the shape minimal avoids paying
 
         the full ``ConnectorResponse`` cost on every poll tick.'
+    LearningCurveOut:
+      properties:
+        months:
+          items:
+            $ref: '#/components/schemas/MonthPointOut'
+          type: array
+          title: Months
+        min_triaged_for_share:
+          type: integer
+          title: Min Triaged For Share
+        note:
+          type: string
+          title: Note
+      type: object
+      required:
+      - months
+      - min_triaged_for_share
+      - note
+      title: LearningCurveOut
     LimitHeadroomOut:
       properties:
         key:
@@ -38698,6 +43295,37 @@ components:
         agents service). Lets operators audit which model drove spend on a
 
         given investigation.'
+    MonthPointOut:
+      properties:
+        month:
+          type: string
+          title: Month
+        ai_triaged:
+          type: integer
+          title: Ai Triaged
+        analyst_replaced:
+          type: integer
+          title: Analyst Replaced
+        replaced_share:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Replaced Share
+        context_statements_written:
+          type: integer
+          title: Context Statements Written
+        overrides_remembered:
+          type: integer
+          title: Overrides Remembered
+      type: object
+      required:
+      - month
+      - ai_triaged
+      - analyst_replaced
+      - replaced_share
+      - context_statements_written
+      - overrides_remembered
+      title: MonthPointOut
     NLDetectionRequest:
       properties:
         description:
@@ -39278,6 +43906,89 @@ components:
       - kind
       - value
       title: ObservableNode
+    ObservedAgent:
+      properties:
+        agent:
+          type: string
+          title: Agent
+        externalId:
+          type: string
+          title: Externalid
+        models:
+          items:
+            type: string
+          type: array
+          title: Models
+        tools:
+          items:
+            type: string
+          type: array
+          title: Tools
+        risk:
+          type: integer
+          title: Risk
+        riskReasons:
+          items:
+            type: string
+          type: array
+          title: Riskreasons
+        firstSeen:
+          type: string
+          title: Firstseen
+        lastSeen:
+          type: string
+          title: Lastseen
+        observationCount:
+          type: integer
+          title: Observationcount
+      type: object
+      required:
+      - agent
+      - externalId
+      - risk
+      - firstSeen
+      - lastSeen
+      - observationCount
+      title: ObservedAgent
+    ObservedAlert:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          type: string
+          title: Title
+        severity:
+          type: string
+          title: Severity
+        status:
+          type: string
+          title: Status
+        ruleId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ruleid
+        ruleName:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rulename
+        createdAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Createdat
+      type: object
+      required:
+      - id
+      - title
+      - severity
+      - status
+      - ruleId
+      - ruleName
+      - createdAt
+      title: ObservedAlert
     OnCallEntry:
       properties:
         user_id:
@@ -39412,6 +44123,24 @@ components:
       - alerts
       - sample_data_loaded
       title: OnboardingStatus
+    OpenApiImportIn:
+      properties:
+        spec:
+          additionalProperties: true
+          type: object
+          title: Spec
+          description: An OpenAPI 3 or Swagger 2 document, as JSON.
+        host:
+          anyOf:
+          - type: string
+            maxLength: 253
+          - type: 'null'
+          title: Host
+          description: The host it is served on, when the document names none.
+      type: object
+      required:
+      - spec
+      title: OpenApiImportIn
     OpenWarRoomRequest:
       properties:
         provider:
@@ -40035,6 +44764,71 @@ components:
       - loaded_at
       - error
       title: PluginOut
+    PolicyIn:
+      properties:
+        mode:
+          type: string
+          title: Mode
+          description: enforce refuses what is not allowed; monitor reports it and
+            forwards it.
+          default: enforce
+        allowedTools:
+          additionalProperties:
+            items:
+              type: string
+            type: array
+          type: object
+          title: Allowedtools
+          description: MCP server name to the tool names this agent may call on it.
+            ["*"] allows every tool.
+        blockInjection:
+          type: boolean
+          title: Blockinjection
+          description: Refuse a call whose arguments or result carry instruction-shaped
+            text.
+          default: true
+      type: object
+      title: PolicyIn
+    PolicyList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/PolicyOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: PolicyList
+    PolicyOut:
+      properties:
+        agentId:
+          type: string
+          title: Agentid
+        mode:
+          type: string
+          title: Mode
+        allowedTools:
+          additionalProperties:
+            items:
+              type: string
+            type: array
+          type: object
+          title: Allowedtools
+        blockInjection:
+          type: boolean
+          title: Blockinjection
+        updatedAt:
+          type: string
+          title: Updatedat
+      type: object
+      required:
+      - agentId
+      - mode
+      - allowedTools
+      - blockInjection
+      - updatedAt
+      title: PolicyOut
     PortabilityBody:
       properties:
         range_start:
@@ -40061,6 +44855,10 @@ components:
           type: string
           minLength: 3
           title: Reason
+        s3_region:
+          type: string
+          title: S3 Region
+          default: ''
       type: object
       required:
       - range_start
@@ -41886,6 +46684,73 @@ components:
       required:
       - reason
       title: ReleaseRequest
+    RemoteAgentIn:
+      properties:
+        cardUrl:
+          type: string
+          maxLength: 2000
+          minLength: 8
+          title: Cardurl
+          description: URL of the agent's Agent Card.
+        name:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Name
+          description: Defaults to the name on the card.
+        token:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Token
+          description: Bearer token AiSOC presents to the agent. Stored encrypted,
+            never returned.
+      type: object
+      required:
+      - cardUrl
+      title: RemoteAgentIn
+    RemoteAgentOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        name:
+          type: string
+          title: Name
+        cardUrl:
+          type: string
+          title: Cardurl
+        endpointUrl:
+          type: string
+          title: Endpointurl
+        protocolVersion:
+          type: string
+          title: Protocolversion
+        hasToken:
+          type: boolean
+          title: Hastoken
+        skills:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Skills
+        createdAt:
+          type: string
+          title: Createdat
+      type: object
+      required:
+      - id
+      - name
+      - cardUrl
+      - endpointUrl
+      - protocolVersion
+      - hasToken
+      - skills
+      - createdAt
+      title: RemoteAgentOut
     ReopenCaseRequest:
       properties:
         reason:
@@ -42065,6 +46930,19 @@ components:
       required:
       - reason
       title: ResetRequest
+    ResidencyIn:
+      properties:
+        dataRegion:
+          type: string
+          maxLength: 40
+          title: Dataregion
+          default: ''
+        enforced:
+          type: boolean
+          title: Enforced
+          default: false
+      type: object
+      title: ResidencyIn
     ResolutionFactsIn:
       properties:
         containment_state:
@@ -42784,6 +47662,31 @@ components:
       type: object
       title: RuleConditionWire
       description: Mirror of :class:`RuleCondition` for the wire / OpenAPI shape.
+    RuleCount:
+      properties:
+        ruleId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ruleid
+        ruleName:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rulename
+        open:
+          type: integer
+          title: Open
+        total:
+          type: integer
+          title: Total
+      type: object
+      required:
+      - ruleId
+      - ruleName
+      - open
+      - total
+      title: RuleCount
     RuleNoiseEntry:
       properties:
         rule_id:
@@ -44643,6 +49546,182 @@ components:
       required:
       - enabled
       title: ShadowModeUpdateRequest
+    ShareCreated:
+      properties:
+        id:
+          type: string
+          title: Id
+        caseId:
+          type: string
+          title: Caseid
+        recipientEmail:
+          type: string
+          title: Recipientemail
+        recipientOrg:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Recipientorg
+        scopes:
+          items:
+            type: string
+          type: array
+          title: Scopes
+        tokenPrefix:
+          type: string
+          title: Tokenprefix
+        expiresAt:
+          type: string
+          title: Expiresat
+        revokedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Revokedat
+        active:
+          type: boolean
+          title: Active
+        lastUsedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Lastusedat
+        useCount:
+          type: integer
+          title: Usecount
+        createdAt:
+          type: string
+          title: Createdat
+        url:
+          type: string
+          title: Url
+          description: The link to send. Shown once; AiSOC keeps only a hash of its
+            token.
+      type: object
+      required:
+      - id
+      - caseId
+      - recipientEmail
+      - recipientOrg
+      - scopes
+      - tokenPrefix
+      - expiresAt
+      - revokedAt
+      - active
+      - lastUsedAt
+      - useCount
+      - createdAt
+      - url
+      title: ShareCreated
+    ShareIn:
+      properties:
+        recipientEmail:
+          type: string
+          format: email
+          title: Recipientemail
+        recipientOrg:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Recipientorg
+        scopes:
+          items:
+            type: string
+          type: array
+          title: Scopes
+          description: 'Any of: alerts, iocs, comments, comment.'
+        expiresInHours:
+          type: integer
+          maximum: 720.0
+          minimum: 1.0
+          title: Expiresinhours
+          default: 72
+      type: object
+      required:
+      - recipientEmail
+      title: ShareIn
+    ShareOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        caseId:
+          type: string
+          title: Caseid
+        recipientEmail:
+          type: string
+          title: Recipientemail
+        recipientOrg:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Recipientorg
+        scopes:
+          items:
+            type: string
+          type: array
+          title: Scopes
+        tokenPrefix:
+          type: string
+          title: Tokenprefix
+        expiresAt:
+          type: string
+          title: Expiresat
+        revokedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Revokedat
+        active:
+          type: boolean
+          title: Active
+        lastUsedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Lastusedat
+        useCount:
+          type: integer
+          title: Usecount
+        createdAt:
+          type: string
+          title: Createdat
+      type: object
+      required:
+      - id
+      - caseId
+      - recipientEmail
+      - recipientOrg
+      - scopes
+      - tokenPrefix
+      - expiresAt
+      - revokedAt
+      - active
+      - lastUsedAt
+      - useCount
+      - createdAt
+      title: ShareOut
+    SharedCommentIn:
+      properties:
+        body:
+          type: string
+          maxLength: 10000
+          minLength: 1
+          title: Body
+      type: object
+      required:
+      - body
+      title: SharedCommentIn
+    SharingIn:
+      properties:
+        enabled:
+          type: boolean
+          title: Enabled
+      type: object
+      required:
+      - enabled
+      title: SharingIn
     ShiftBody:
       properties:
         name:
@@ -44985,6 +50064,54 @@ components:
       title: SkillVersionModel
       description: One immutable version, which is what a recorded ``skill@vN`` resolves
         to.
+    SlackSettings:
+      properties:
+        enabled:
+          type: boolean
+          title: Enabled
+          default: false
+        minimum_severity:
+          type: string
+          enum:
+          - info
+          - low
+          - medium
+          - high
+          - critical
+          title: Minimum Severity
+          default: high
+        webhook_configured:
+          type: boolean
+          title: Webhook Configured
+          default: false
+      type: object
+      title: SlackSettings
+    SlackSettingsUpdate:
+      properties:
+        enabled:
+          type: boolean
+          title: Enabled
+        minimum_severity:
+          type: string
+          enum:
+          - info
+          - low
+          - medium
+          - high
+          - critical
+          title: Minimum Severity
+        webhook_url:
+          anyOf:
+          - type: string
+            format: password
+            writeOnly: true
+          - type: 'null'
+          title: Webhook Url
+      type: object
+      required:
+      - enabled
+      - minimum_severity
+      title: SlackSettingsUpdate
     SourceLinkResponse:
       properties:
         vendor:
@@ -46542,6 +51669,23 @@ components:
       - is_active
       - created_at
       title: ThreatActorOut
+    ThreatProfileBody:
+      properties:
+        sectors:
+          items:
+            type: string
+          type: array
+          maxItems: 20
+          title: Sectors
+        countries:
+          items:
+            type: string
+          type: array
+          maxItems: 60
+          title: Countries
+      additionalProperties: false
+      type: object
+      title: ThreatProfileBody
     ThresholdTriple:
       properties:
         auto:
@@ -46592,7 +51736,8 @@ components:
             maxLength: 500
           - type: 'null'
           title: Reason
-          description: Free-text justification — surfaced in the audit log.
+          description: Free-text justification for the policy. The audit event omits
+            this text.
       type: object
       required:
       - auto
@@ -46708,6 +51853,24 @@ components:
       - diff_vs_prev_attempt
       title: TimelineNode
       description: One node in the scrubbable investigation timeline.
+    TimelineSystemEventRequest:
+      properties:
+        event_type:
+          type: string
+          enum:
+          - chatops.verify.prompted
+          - chatops.verify.responded
+          title: Event Type
+        content:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Content
+      type: object
+      required:
+      - event_type
+      - content
+      title: TimelineSystemEventRequest
     TokenResponse:
       properties:
         access_token:
@@ -47503,6 +52666,14 @@ components:
             type: array
           - type: 'null'
           title: Tags
+        credential_role:
+          anyOf:
+          - type: string
+            enum:
+            - telemetry
+            - response
+          - type: 'null'
+          title: Credential Role
       type: object
       title: UpdateConnectorRequest
       description: 'Partial update of a saved connector.
@@ -49162,6 +54333,20 @@ components:
             minimum: 1.0
           - type: 'null'
           title: Expires In Days
+        tenant_ids:
+          anyOf:
+          - items:
+              type: string
+              format: uuid
+            type: array
+            maxItems: 500
+            minItems: 1
+          - type: 'null'
+          title: Tenant Ids
+        all_tenants:
+          type: boolean
+          title: All Tenants
+          default: false
       type: object
       required:
       - service
@@ -49459,6 +54644,19 @@ components:
       - source
       - description
       title: TimelineEvent
+    app__api__v1__endpoints__intel_actions__SettingsIn:
+      properties:
+        leakedCredentials:
+          type: boolean
+          title: Leakedcredentials
+        brandImpersonation:
+          type: boolean
+          title: Brandimpersonation
+      type: object
+      required:
+      - leakedCredentials
+      - brandImpersonation
+      title: SettingsIn
     app__api__v1__endpoints__investigations__TimelineResponse:
       properties:
         run_id:
@@ -49499,6 +54697,61 @@ components:
         wall-clock span from first to last event. ``attempt_count`` counts unique
 
         retry attempts inferred from ``agent_start`` events.'
+    app__api__v1__endpoints__security_lake__SettingsIn:
+      properties:
+        enabled:
+          type: boolean
+          title: Enabled
+        sourceLocation:
+          type: string
+          maxLength: 1024
+          minLength: 1
+          title: Sourcelocation
+        region:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Region
+        accountId:
+          type: string
+          maxLength: 80
+          title: Accountid
+          default: external
+        roleArn:
+          type: string
+          maxLength: 2048
+          title: Rolearn
+          default: ''
+        externalId:
+          type: string
+          maxLength: 1224
+          title: Externalid
+          default: ''
+        s3Endpoint:
+          type: string
+          maxLength: 512
+          title: S3Endpoint
+          default: ''
+        accessKey:
+          type: string
+          maxLength: 256
+          title: Accesskey
+          default: ''
+        secretKey:
+          type: string
+          maxLength: 256
+          title: Secretkey
+          default: ''
+        clearKeys:
+          type: boolean
+          title: Clearkeys
+          default: false
+      type: object
+      required:
+      - enabled
+      - sourceLocation
+      - region
+      title: SettingsIn
   securitySchemes:
     HTTPBearer:
       type: http

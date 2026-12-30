@@ -29,6 +29,47 @@
   },
   {
     "capabilities": [
+      "pull_alerts"
+    ],
+    "category": "edr",
+    "connector_id": "acronis_cyber_protect",
+    "connector_name": "Acronis Cyber Protect Cloud",
+    "description": "Acronis Cyber Protect Cloud security alerts (EDR detections, malware, ransomware and protection alerts) through the Alert Manager API, with a partner-level API client reading only the customer tenants mapped to this AiSOC tenant. Read-only.",
+    "docs_url": "/docs/connectors/acronis-cyber-protect",
+    "fields": [
+      {
+        "help_text": "The address you sign in to the Acronis console at.",
+        "label": "Data centre URL",
+        "name": "datacenter_url",
+        "placeholder": "https://eu8-cloud.acronis.com",
+        "required": true,
+        "type": "string"
+      },
+      {
+        "label": "API client ID",
+        "name": "client_id",
+        "required": true,
+        "type": "string"
+      },
+      {
+        "help_text": "Created in the Acronis console under Settings, API clients, at partner or customer level.",
+        "label": "API client secret",
+        "name": "client_secret",
+        "required": true,
+        "type": "secret"
+      },
+      {
+        "help_text": "The Acronis customer tenants whose alerts belong to this AiSOC tenant, separated by commas. Required for a partner-level client: leave it blank and test the connection to see the customers it can reach. Blank for a client created inside one customer.",
+        "label": "Customer tenant IDs",
+        "name": "customer_tenant_ids",
+        "placeholder": "0fcd4a69-8a40-4de8-b711-d9c83dc000f7",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "capabilities": [
       "pull_alerts",
       "pull_audit"
     ],
@@ -1128,6 +1169,41 @@
   {
     "capabilities": [
       "pull_alerts",
+      "pivot_ip"
+    ],
+    "category": "network",
+    "connector_id": "crowdsec",
+    "connector_name": "CrowdSec",
+    "description": "CrowdSec Security Engine alerts from the Local API: the scenario that matched, the source address, and the remediation decisions taken.",
+    "docs_url": "/docs/connectors/crowdsec",
+    "fields": [
+      {
+        "default": "http://localhost:8080",
+        "help_text": "Where the Local API listens, e.g. http://crowdsec.internal:8080.",
+        "label": "Local API URL",
+        "name": "lapi_url",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "help_text": "A machine registered for AiSOC: `cscli machines add aisoc --auto` prints the id and password.",
+        "label": "Machine ID",
+        "name": "machine_id",
+        "required": true,
+        "type": "string"
+      },
+      {
+        "help_text": "The password `cscli machines add` generated. A bouncer API key cannot read alerts.",
+        "label": "Machine password",
+        "name": "machine_password",
+        "required": true,
+        "type": "secret"
+      }
+    ]
+  },
+  {
+    "capabilities": [
+      "pull_alerts",
       "isolate_host",
       "unisolate_host",
       "kill_process",
@@ -1200,6 +1276,135 @@
         "name": "ssl_verify",
         "required": false,
         "type": "boolean"
+      }
+    ]
+  },
+  {
+    "capabilities": [
+      "query_logs"
+    ],
+    "category": "siem",
+    "connector_id": "data_lake",
+    "connector_name": "Security Data Lake (query in place)",
+    "description": "Search your own security data lake from federated search without copying it: Amazon Security Lake through Athena, a Databricks SQL warehouse, or BigQuery. Queries run where the data lives; nothing is polled or stored.",
+    "docs_url": "/docs/connectors/data-lake",
+    "fields": [
+      {
+        "label": "Engine",
+        "name": "engine",
+        "options": [
+          {
+            "label": "Amazon Security Lake (Athena)",
+            "value": "athena"
+          },
+          {
+            "label": "Databricks SQL warehouse",
+            "value": "databricks"
+          },
+          {
+            "label": "BigQuery",
+            "value": "bigquery"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      {
+        "label": "Table",
+        "name": "table",
+        "placeholder": "amazon_security_lake_glue_db_us_east_1.amazon_security_lake_table_us_east_1_cloud_trail_mgmt_2_0",
+        "required": true,
+        "type": "string"
+      },
+      {
+        "default": "time_dt",
+        "label": "Time column",
+        "name": "time_column",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "default": "raw_data",
+        "label": "Free-text column",
+        "name": "text_column",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "label": "AWS region (Athena)",
+        "name": "aws_region",
+        "placeholder": "us-east-1",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "label": "AWS access key id (Athena)",
+        "name": "aws_access_key_id",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "label": "AWS secret access key (Athena)",
+        "name": "aws_secret_access_key",
+        "required": false,
+        "type": "secret"
+      },
+      {
+        "default": "primary",
+        "label": "Athena workgroup",
+        "name": "athena_workgroup",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "label": "Athena results location (s3://...)",
+        "name": "athena_output_location",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "label": "Athena database",
+        "name": "athena_database",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "label": "Databricks workspace URL",
+        "name": "databricks_host",
+        "placeholder": "https://adb-123.4.azuredatabricks.net",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "label": "Databricks token",
+        "name": "databricks_token",
+        "required": false,
+        "type": "secret"
+      },
+      {
+        "label": "SQL warehouse id",
+        "name": "databricks_warehouse_id",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "label": "BigQuery project",
+        "name": "bigquery_project",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "label": "BigQuery location",
+        "name": "bigquery_location",
+        "placeholder": "US",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "label": "Service account key JSON (BigQuery)",
+        "name": "service_account_json",
+        "required": false,
+        "type": "secret"
       }
     ]
   },
@@ -2120,6 +2325,38 @@
         "name": "site_id",
         "required": false,
         "type": "string"
+      }
+    ]
+  },
+  {
+    "capabilities": [
+      "pull_device_inventory"
+    ],
+    "category": "mdm",
+    "connector_id": "jamf_pro",
+    "connector_name": "Jamf Pro",
+    "description": "Jamf Pro computer inventory as device context: owner, OS version, FileVault state and last contact for every managed Mac.",
+    "docs_url": "/docs/connectors/jamf-pro",
+    "fields": [
+      {
+        "help_text": "Your instance, e.g. https://yourcompany.jamfcloud.com.",
+        "label": "Jamf Pro URL",
+        "name": "instance_url",
+        "required": true,
+        "type": "string"
+      },
+      {
+        "help_text": "Settings \u2192 API roles and clients. The role needs only the Read Computers privilege.",
+        "label": "API client ID",
+        "name": "client_id",
+        "required": true,
+        "type": "string"
+      },
+      {
+        "label": "API client secret",
+        "name": "client_secret",
+        "required": true,
+        "type": "secret"
       }
     ]
   },
@@ -3355,6 +3592,14 @@
         "type": "string"
       },
       {
+        "help_text": "Optional. A table this account holds that federated search may query in place.",
+        "label": "Security table for federated search",
+        "name": "lake_table",
+        "placeholder": "SECURITY.OCSF.EVENTS",
+        "required": false,
+        "type": "string"
+      },
+      {
         "help_text": "PKCS#8 PEM-encoded RSA private key paired with the public key registered on the service user. Encrypted at rest by CredentialVault.",
         "label": "RSA private key (PKCS#8 PEM)",
         "name": "private_key_pem",
@@ -3995,6 +4240,56 @@
         "name": "client_secret",
         "required": true,
         "type": "secret"
+      }
+    ]
+  },
+  {
+    "capabilities": [
+      "pull_alerts",
+      "capture_forensics",
+      "get_forensic_collection"
+    ],
+    "category": "edr",
+    "connector_id": "velociraptor",
+    "connector_name": "Velociraptor",
+    "description": "Velociraptor endpoint forensics. Ingests the server's alert stream and runs forensic collections an investigation plans, over the gRPC API with mutual TLS.",
+    "docs_url": "/docs/connectors/velociraptor",
+    "fields": [
+      {
+        "help_text": "api_connection_string from the api_client config (host:port of the gRPC API).",
+        "label": "API address",
+        "name": "api_connection_string",
+        "placeholder": "velociraptor.example.com:8001",
+        "required": true,
+        "type": "string"
+      },
+      {
+        "help_text": "ca_certificate from the api_client config (PEM).",
+        "label": "CA certificate",
+        "name": "ca_certificate",
+        "required": true,
+        "type": "textarea"
+      },
+      {
+        "help_text": "client_cert from the api_client config (PEM).",
+        "label": "Client certificate",
+        "name": "client_cert",
+        "required": true,
+        "type": "textarea"
+      },
+      {
+        "help_text": "client_private_key from the api_client config (PEM). Line breaks may be lost when pasting; they are restored.",
+        "label": "Client private key",
+        "name": "client_private_key",
+        "required": true,
+        "type": "secret"
+      },
+      {
+        "help_text": "Velociraptor org to act in, for multi-org servers. Leave empty for the root org.",
+        "label": "Org ID",
+        "name": "org_id",
+        "required": false,
+        "type": "string"
       }
     ]
   },

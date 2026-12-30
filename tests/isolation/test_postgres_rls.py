@@ -129,7 +129,7 @@ _PATTERN_OPERATORS = re.compile(r"\s(?:~\*?|!~\*?|LIKE|ILIKE|SIMILAR TO)\s", re.
 #: An anchored regex CHECK that pins a character class and an exact length,
 #: e.g. ``CHECK (content_sha256 ~ '^[a-f0-9]{64}$')``.
 #:
-#: ``_EXACT_LEN`` below reads ``char_length(col) = n``, which is the other way
+#: ``_EXACT_LEN`` below reads ``char_length(col) = n`` (or ``length``), which is the other way
 #: a schema says "this is a digest". A regex says both the length and the
 #: alphabet at once, and `_PATTERN_OPERATORS` correctly stops the pattern
 #: source becoming a permitted value — which left the column on the short
@@ -152,6 +152,7 @@ def _literal_for(
     exact_len: int | None = None,
     shape: tuple[str, int] | None = None,
     ordinal: int = 0,
+    min_items: int | None = None,
 ) -> str:
     """A syntactically valid value for a NOT NULL column with no default.
 
@@ -232,7 +233,24 @@ def _literal_for(
         return "'198.51.100.1'::inet"
     if data_type == "ARRAY":
         # udt_name for an array is the element type prefixed with '_'.
-        return f"'{{}}'::{udt.lstrip('_')}[]"
+        element = udt.lstrip("_")
+        if min_items:
+            # A CHECK such as `cardinality(actions) >= 1` (expected_activities,
+            # #2558) refuses the empty array, and the constraint is the
+            # invariant, so the seeder is taught it rather than it relaxed.
+            sample = {
+                "text": f"'p{ordinal:02d}{nonce}'",
+                "varchar": f"'p{ordinal:02d}{nonce}'",
+                "cidr": "'198.51.100.0/24'",
+                "inet": "'198.51.100.1'",
+                "uuid": f"'{uuid.uuid4()}'",
+                "int2": "1",
+                "int4": "1",
+                "int8": "1",
+            }.get(element)
+            if sample is not None:
+                return f"ARRAY[{', '.join([sample] * min_items)}]::{element}[]"
+        return f"'{{}}'::{element}[]"
     if data_type == "USER-DEFINED":
         labels = enum_labels.get(udt) or []
         if labels:
@@ -265,7 +283,9 @@ async def _protected_tables(conn) -> list[str]:
 #: the short filler, and teaching the seeder is the direction that keeps the
 #: invariant; relaxing the schema so a prober can insert would make the
 #: constraint stop being one.
-_EXACT_LEN = re.compile(r"char_length\s*\(\s*\(?\s*[\w\".]+\s*\)?\s*\)\s*=\s*(\d+)")
+#: ``char_length(x) = N`` or ``length(x) = N``; Postgres stores whichever the
+#: migration wrote (``authorised_tests.signature`` is the second).
+_EXACT_LEN = re.compile(r"\b(?:char_)?length\s*\(\s*\(?\s*[\w\".]+\s*\)?\s*\)\s*=\s*(\d+)")
 
 
 async def _check_exact_lengths(conn, table: str) -> dict[str, int]:
@@ -284,6 +304,30 @@ async def _check_exact_lengths(conn, table: str) -> dict[str, int]:
     out: dict[str, int] = {}
     for row in rows:
         match = _EXACT_LEN.search(row["def"])
+        if match:
+            out[row["col"]] = int(match.group(1))
+    return out
+
+
+_MIN_CARDINALITY = re.compile(r"cardinality\s*\(\s*[\w\".]+\s*\)\s*>=\s*(\d+)")
+
+
+async def _check_array_minimums(conn, table: str) -> dict[str, int]:
+    """column -> the fewest elements its CHECK constraint allows."""
+    rows = await conn.fetch(
+        """
+        SELECT a.attname AS col, pg_get_constraintdef(c.oid) AS def
+          FROM pg_constraint c
+          JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+         WHERE c.contype = 'c'
+           AND c.conrelid = to_regclass('public.' || quote_ident($1))
+           AND array_length(c.conkey, 1) = 1
+        """,
+        table,
+    )
+    out: dict[str, int] = {}
+    for row in rows:
+        match = _MIN_CARDINALITY.search(row["def"])
         if match:
             out[row["col"]] = int(match.group(1))
     return out
@@ -401,6 +445,7 @@ async def _seed_row(conn, table: str, tenant: uuid.UUID, enum_labels: dict[str, 
     vocab = await _check_vocabularies(conn, table)
     exact = await _check_exact_lengths(conn, table)
     shapes = await _check_pattern_shapes(conn, table)
+    minimums = await _check_array_minimums(conn, table)
     cross = await _cross_column_check_columns(conn, table)
     tenant_type = await conn.fetchval(
         """
@@ -427,6 +472,7 @@ async def _seed_row(conn, table: str, tenant: uuid.UUID, enum_labels: dict[str, 
                 exact_len=exact.get(col["column_name"]),
                 shape=shapes.get(col["column_name"]),
                 ordinal=ordinal,
+                min_items=minimums.get(col["column_name"]),
             )
             if literal == "DEFAULT":
                 continue
@@ -810,6 +856,17 @@ async def test_every_tenant_table_is_protected_or_named() -> None:
         f"RLS is enabled but not FORCEd on {sorted(unforced)}, so the table owner — which is the "
         "application — walks straight past the policy"
     )
+
+
+def test_an_exact_length_check_is_read_in_either_spelling() -> None:
+    # `authorised_tests.signature` is `length(signature) = 64`; reading only
+    # `char_length` left it on the short filler, the row was refused, and the
+    # table's isolation assertions would have passed on no rows.
+    for definition in ("CHECK ((length(signature) = 64))", "CHECK ((char_length(content_sha256) = 64))"):
+        match = _EXACT_LEN.search(definition)
+        assert match is not None, definition
+        assert match.group(1) == "64"
+    assert _EXACT_LEN.search("CHECK ((octet_length(x) = 64))") is None
 
 
 def test_orm_models_without_a_table_are_still_absent() -> None:

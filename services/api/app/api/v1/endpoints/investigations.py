@@ -33,9 +33,9 @@ import textwrap
 import uuid
 from datetime import UTC, datetime
 from html import escape
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import func, select, text
@@ -50,6 +50,7 @@ from app.models.investigation import (
     InvestigationRun,
 )
 from app.services import case_resolution, case_root_cause
+from app.services.audit import emit_audit
 from app.services.branding.resolver import DEFAULT_BRANDING, Branding, resolve_branding
 from app.services.evidence_bundle import build_bundle, bundle_filename, serialize_bundle
 from app.services.evidence_signer import HttpEvidenceSigner, SignerError, countersign, signer_pin
@@ -285,13 +286,16 @@ async def _fetch_run(
     db: TenantDBSession,
     run_id: uuid.UUID,
     tenant_id: uuid.UUID,
+    *,
+    for_update: bool = False,
 ) -> InvestigationRun:
-    result = await db.execute(
-        select(InvestigationRun).where(
-            InvestigationRun.id == run_id,
-            InvestigationRun.tenant_id == tenant_id,
-        )
+    query = select(InvestigationRun).where(
+        InvestigationRun.id == run_id,
+        InvestigationRun.tenant_id == tenant_id,
     )
+    if for_update:
+        query = query.with_for_update()
+    result = await db.execute(query)
     run = result.scalar_one_or_none()
     if run is None:
         raise HTTPException(
@@ -1034,6 +1038,7 @@ def _build_summary_markdown(
 async def close_investigation(
     run_id: uuid.UUID,
     body: CloseRequest,
+    request: Request,
     current_user: Annotated[AuthUser, Depends(require_permission("cases:write"))],
     db: TenantDBSession,
 ) -> ClosedSummary:
@@ -1044,7 +1049,9 @@ async def close_investigation(
 
     Status transitions: ``running | completed | failed`` → ``closed``
     """
-    run = await _fetch_run(db, run_id, current_user.tenant_id)
+    # Concurrent closes must agree on which request first closed the run.
+    run = await _fetch_run(db, run_id, current_user.tenant_id, for_update=True)
+    operation = "regenerate_summary" if run.status == "closed" else "close"
 
     # Load all events for summary generation
     events_result = await db.execute(
@@ -1070,20 +1077,58 @@ async def close_investigation(
     run.status = "closed"
     run.completed_at = run.completed_at or datetime.now(UTC)
 
+    await db.flush()
+    artifact_id = artifact.id
+    await emit_audit(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        actor_id=None if current_user.role == "api_service" else current_user.user_id,
+        actor_email=current_user.email,
+        api_key_prefix=current_user.api_key_prefix,
+        action="investigation.close",
+        resource="investigation_run",
+        resource_id=str(run_id),
+        changes={"operation": operation, "artifact_id": str(artifact_id)},
+        request=request,
+    )
     await db.commit()
-    await db.refresh(artifact)
 
     return ClosedSummary(
         run_id=run_id,
         status="closed",
-        artifact_id=artifact.id,
+        artifact_id=artifact_id,
         summary_markdown=summary_md,
     )
+
+
+async def _audit_export(
+    db: TenantDBSession,
+    current_user: AuthUser,
+    request: Request,
+    run_id: uuid.UUID,
+    export_format: Literal["summary.pdf", "bundle.json"],
+) -> None:
+    """Record file generation without copying investigation contents into the log."""
+    await emit_audit(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        actor_id=None if current_user.role == "api_service" else current_user.user_id,
+        actor_email=current_user.email,
+        api_key_prefix=current_user.api_key_prefix,
+        action="investigation.export",
+        resource="investigation_run",
+        resource_id=str(run_id),
+        changes={"format": export_format},
+        request=request,
+    )
+    # Release the tenant's audit chain lock before streaming the file.
+    await db.commit()
 
 
 @router.get("/{run_id}/summary.pdf")
 async def export_summary_pdf(
     run_id: uuid.UUID,
+    request: Request,
     current_user: Annotated[AuthUser, Depends(require_permission("cases:read"))],
     db: TenantDBSession,
 ) -> StreamingResponse:
@@ -1115,11 +1160,13 @@ async def export_summary_pdf(
 
     pdf_bytes = _render_pdf(art.content or "", str(run_id), await resolve_branding(db, current_user.tenant_id))
     filename = f"investigation-{run_id}.pdf"
-    return StreamingResponse(
+    response = StreamingResponse(
         io.BytesIO(pdf_bytes),
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+    await _audit_export(db, current_user, request, run_id, "summary.pdf")
+    return response
 
 
 def _render_pdf(markdown_text: str, run_id: str, branding: Branding | None = None) -> bytes:
@@ -1213,6 +1260,7 @@ def _render_pdf(markdown_text: str, run_id: str, branding: Branding | None = Non
 @router.get("/{run_id}/bundle")
 async def export_evidence_bundle(
     run_id: uuid.UUID,
+    request: Request,
     current_user: Annotated[AuthUser, Depends(require_permission("cases:read"))],
     db: TenantDBSession,
 ) -> Response:
@@ -1287,8 +1335,10 @@ async def export_evidence_bundle(
                 detail=f"the evidence signer could not sign this bundle: {exc}",
             ) from exc
 
-    return Response(
+    response = Response(
         content=serialize_bundle(bundle),
         media_type="application/json",
         headers={"Content-Disposition": f'attachment; filename="{bundle_filename(run_id)}"'},
     )
+    await _audit_export(db, current_user, request, run_id, "bundle.json")
+    return response

@@ -219,13 +219,15 @@ class AiSocAiClient:
     ) -> bool:
         """Record an MCP server's manifest — hashes and flags, never the text.
 
-        Call on connect and on any re-read of the tool list. The platform
-        versions manifests per (tenant, server) and alerts on drift: a
-        description hash that moved on a sanctioned server, a newly added
-        state-changing tool, or instruction-shaped text in a description
-        (WS5.4). Tool descriptions are hashed HERE, in this process; at most
-        one 80-character snippet travels, and only for a description that
-        already tripped an instruction pattern.
+        Call on connect and on any re-read of the tool list, passing the tools
+        as ``tools/list`` returns them (``inputSchema`` included). The
+        platform versions manifests per (tenant, server) and alerts on drift:
+        a description, input-schema or annotation change on a sanctioned
+        server, a newly added state-changing tool, a tool name another server
+        already provides, or instruction-shaped text or hidden characters in a
+        description or input schema (WS5.4). Descriptions and schemas are
+        hashed HERE, in this process; at most one 80-character snippet
+        travels, and only for a tool that already tripped a pattern.
         """
         return self._emit(self.endpoint, mcp_manifest_event(server_name=server_name, tools=tools, session_id=session_id))
 
@@ -291,9 +293,18 @@ class AiSocAiClient:
         while not self._queue.empty() and time.monotonic() < deadline:
             time.sleep(0.05)
 
-    def close(self) -> None:
-        self.flush()
+    def close(self, timeout: float = 5.0) -> None:
+        """Send what is queued and stop the worker.
+
+        ``flush`` returns once the queue is empty, which is when the worker has
+        *taken* the last spans, not when it has posted them. A process that
+        exits straight after would lose that last batch, so this also waits for
+        the worker to finish the batch in hand.
+        """
+        self.flush(timeout)
         self._stop.set()
+        if self._worker is not None:
+            self._worker.join(timeout=_FLUSH_INTERVAL_SECONDS + self.timeout_seconds)
 
     def stats(self) -> dict[str, int]:
         """Counters, so an operator can tell a silent SDK from an idle one."""

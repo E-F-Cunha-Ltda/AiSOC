@@ -40,6 +40,7 @@ from app.services.alert_rail import (
     build_rail_envelope,
 )
 from app.services.alert_status import is_resolved, is_unresolved, unresolved_filter
+from app.services.alert_triage_queue import enqueue_submitted_alert_triage
 from app.services.audit import emit_audit
 from app.services.event_sanitiser import (
     SubmitPayloadTooLarge,
@@ -100,6 +101,11 @@ class AlertResponse(BaseModel):
     confidence_label: str | None = None
     confidence_rationale: list | None = None
     disposition: str | None = None
+    # What triage concluded about expected activity (#2558), recorded once
+    # with the verdict: status, the duty id and version it matched, what
+    # supported or contradicted it, and what was missing. NULL until a live
+    # triage run records one.
+    expected_activity: dict | None = None
     # Anonymizer or hosting class of the source address, stamped at ingest
     # from a pinned local dataset (depth plan wave 2, 1.6). NULL means the
     # dataset had no entry, which is the ordinary case: three of the five
@@ -330,6 +336,10 @@ class AlertSubmitRequest(BaseModel):
     description: str | None = None
     severity: str | None = None
     tags: list[str] | None = None
+    #: Queue the created alert for the existing auto-triage worker.  Default
+    #: off so the CLI/demo fast path stays unchanged; an upstream connector
+    #: (for example CloudPilot's Sentinel URL monitor) opts in explicitly.
+    auto_triage: bool = False
 
 
 # Map vendor-native severity strings to the canonical AiSOC severity ladder.
@@ -741,6 +751,12 @@ async def submit_alert(
 
     await db.refresh(alert)
 
+    if payload.auto_triage:
+        # Same transaction as the alert row: the queue cannot reference an
+        # alert that rolled back, and the alert cannot commit without its
+        # triage request.  The fusion relay owns delivery to Kafka.
+        await enqueue_submitted_alert_triage(db, alert)
+
     logger.info(
         "alert.submitted",
         extra={
@@ -751,6 +767,7 @@ async def submit_alert(
             "connector_type": _log_safe(payload.connector_type),
             "idempotency_key": _log_safe(idempotency_key),
             "timestamps_clamped": "ts-clamped" in (alert.tags or []),
+            "auto_triage": payload.auto_triage,
             "redacted_keys": sanitise_stats.get("redacted", 0),
             "truncated_events": sanitise_stats.get("truncated", 0),
         },

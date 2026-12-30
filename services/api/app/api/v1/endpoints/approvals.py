@@ -24,6 +24,8 @@ Endpoints
 * ``GET    /approvals/{id}``      Approval detail (with action payload).
 * ``POST   /approvals``           Create one (called by the agent service).
 * ``POST   /approvals/{id}/decide`` Approve or deny.
+* ``POST   /approvals/{id}/escalate`` Put an unanswered approval in front of
+  the tenant's admins (called by the agents service's sweeper).
 """
 
 from __future__ import annotations
@@ -34,7 +36,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -45,8 +47,10 @@ from app.db.rls import TenantDBSession
 from app.models.responder import AgentApproval
 from app.services import action_undo
 from app.services import responsibility as responsibility_svc
+from app.services.action_credentials import CredentialsUnavailable, resolve_action_credentials
 from app.services.actions_client import ActionsServiceError, decide_action, submit_action
 from app.services.approval_delivery import deliver_approval
+from app.services.audit import emit_audit
 from app.services.branding.resolver import resolve_branding
 
 logger = logging.getLogger(__name__)
@@ -75,6 +79,7 @@ class ApprovalResponse(BaseModel):
     decided_at: datetime | None
     decision_comment: str | None
     expires_at: datetime | None
+    escalated_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -362,6 +367,7 @@ async def get_approval(
 @router.post("", response_model=ApprovalResponse, status_code=status.HTTP_201_CREATED)
 async def create_approval(
     body: ApprovalCreateRequest,
+    request: Request,
     user: Annotated[AuthUser, Depends(require_permission("approvals:write"))],
     db: TenantDBSession,
 ) -> ApprovalResponse:
@@ -388,6 +394,21 @@ async def create_approval(
         status="pending",
     )
     db.add(row)
+    await db.flush()
+    # The service principal has a synthetic UUID, while audit_log.actor_id
+    # references users. Keep its verified email as the service identity.
+    await emit_audit(
+        db=db,
+        tenant_id=row.tenant_id,
+        actor_id=None if user.role == "api_service" else user.user_id,
+        actor_email=user.email,
+        api_key_prefix=user.api_key_prefix,
+        request=request,
+        action="approvals:create",
+        resource="approval",
+        resource_id=str(row.id),
+        changes={"status": row.status, "risk_level": row.risk_level},
+    )
     await db.commit()
     await db.refresh(row)
 
@@ -414,10 +435,77 @@ async def create_approval(
     return ApprovalResponse.model_validate(row)
 
 
+#: Who an unanswered approval is escalated to. The roles that can answer one
+#: (`/decide` needs `cases:write`) and are trusted to run the tenant.
+_ESCALATION_ROLES = ("tenant_admin", "soc_lead", "admin", "platform_admin")
+
+
+@router.post("/{approval_id}/escalate", response_model=ApprovalResponse)
+async def escalate_approval(
+    approval_id: uuid.UUID,
+    db: TenantDBSession,
+    user: Annotated[AuthUser, Depends(require_permission("approvals:write"))],
+) -> ApprovalResponse:
+    """Put an approval nobody has answered in front of the tenant's admins.
+
+    Called by the agents service when a containment approval passes its
+    escalation time. Idempotent: an approval escalated once is not escalated
+    again, and one already decided is left alone (409), because a push that
+    says "please decide" about something decided is noise at the worst time.
+    """
+    from app.models.tenant import User
+
+    row = (
+        await db.execute(
+            select(AgentApproval).where(
+                AgentApproval.id == approval_id,
+                AgentApproval.tenant_id == user.tenant_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Approval not found")
+    if row.status != "pending":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Approval is already {row.status}")
+    if row.escalated_at is not None:
+        return ApprovalResponse.model_validate(row)
+
+    admins = (
+        (
+            await db.execute(
+                select(User.id).where(
+                    User.tenant_id == user.tenant_id,
+                    User.is_active.is_(True),
+                    User.role.in_(_ESCALATION_ROLES),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    row.escalated_at = datetime.now(UTC)
+    await emit_audit(
+        db=db,
+        tenant_id=user.tenant_id,
+        actor_id=user.user_id,
+        actor_email=user.email,
+        api_key_prefix=getattr(user, "api_key_prefix", None),
+        action="approval:escalated",
+        resource="agent_approval",
+        resource_id=str(row.id),
+        changes={"escalated_to": len(admins)},
+    )
+    await db.commit()
+    await db.refresh(row)
+    await _notify_realtime(row, event="approval_escalated", notify_user_ids=[str(a) for a in admins] or None)
+    return ApprovalResponse.model_validate(row)
+
+
 @router.post("/{approval_id}/decide", response_model=ApprovalResponse)
 async def decide_approval(
     approval_id: uuid.UUID,
     body: ApprovalDecisionRequest,
+    request: Request,
     user: Annotated[AuthUser, Depends(require_permission("cases:write"))],
     db: TenantDBSession,
 ) -> ApprovalResponse:
@@ -492,6 +580,7 @@ async def decide_approval(
         enforce_window=row.status not in {"approved", "denied"},
     )
 
+    previous_status = row.status
     row.status = new_status
     row.decided_by_id = user.user_id
     row.decided_at = datetime.now(UTC)
@@ -518,6 +607,20 @@ async def decide_approval(
         _SOD_KEY: sod,
         "dispatch": {"state": _DISPATCH_IN_FLIGHT, "started_at": datetime.now(UTC).isoformat()},
     }
+    # Commit the verdict with the approval, before the separate dispatch attempt.
+    # Retrying an unresolved dispatch does not constitute another decision.
+    await emit_audit(
+        db=db,
+        tenant_id=row.tenant_id,
+        actor_id=user.user_id,
+        actor_email=user.email,
+        api_key_prefix=user.api_key_prefix,
+        request=request,
+        action="approvals:redispatch" if previous_status == new_status else "approvals:decide",
+        resource="approval",
+        resource_id=str(row.id),
+        changes={"status": {"before": previous_status, "after": new_status}},
+    )
     await db.commit()
 
     dispatch = await _dispatch_decision(row, user, approve=body.decision == "approve", db=db)
@@ -635,6 +738,25 @@ async def _dispatch_decision(
     if not isinstance(requester, dict) or not requester.get("user_id"):
         requester = None
 
+    # The tenant's integration for this verb, resolved now and never stored
+    # on the row: an approval queue holds no secret while it waits.
+    credentials: dict[str, Any] | None = None
+    if approve and db is not None:
+        try:
+            credentials = await resolve_action_credentials(
+                db,
+                tenant_id=row.tenant_id,
+                capability=action_type.strip(),
+                pinned_vendor=str(action.get("vendor_id") or ""),
+            )
+        except CredentialsUnavailable as exc:
+            return {"state": _DISPATCH_FAILED, "stage": "credentials", "action_id": action_id, "detail": str(exc)}
+        except ActionsServiceError as exc:
+            # The registry could not say which vendors perform this verb, so
+            # running it now would run it without credentials and record a
+            # simulation as the outcome of an approval.
+            return {"state": _DISPATCH_FAILED, "stage": "credentials", "action_id": action_id, "detail": str(exc)}
+
     try:
         await submit_action(
             action_id=action_id,
@@ -665,7 +787,7 @@ async def _dispatch_decision(
         return {"state": state, "stage": "submit", "detail": str(exc)}
 
     try:
-        result = await decide_action(action_id=action_id, approve=approve, approver=principal)
+        result = await decide_action(action_id=action_id, approve=approve, approver=principal, credentials=credentials)
     except ActionsServiceError as exc:
         logger.warning(
             "Approval dispatch: decision not confirmed",
@@ -679,6 +801,9 @@ async def _dispatch_decision(
         "action_id": action_id,
         "action_status": result.get("status"),
         "blast_radius": result.get("blast_radius"),
+        # Which integration it ran against, or that none was configured. The
+        # secret itself is never on the row.
+        "vendor_id": (credentials or {}).get("vendor_id") or "",
     }
 
 
@@ -811,7 +936,7 @@ async def create_undo_approval(
     return row
 
 
-async def _notify_realtime(row: AgentApproval, *, event: str) -> None:
+async def _notify_realtime(row: AgentApproval, *, event: str, notify_user_ids: list[str] | None = None) -> None:
     """Fan out an agent event to the realtime service.
 
     Both the websocket layer (for desktop) and the Web Push layer (for
@@ -831,7 +956,7 @@ async def _notify_realtime(row: AgentApproval, *, event: str) -> None:
     payload: dict[str, Any] = {
         "tenant_id": str(row.tenant_id),
         "run_id": str(row.run_id) if row.run_id else str(row.id),
-        "kind": "APPROVAL_REQUEST" if event == "approval_request" else "APPROVAL_DECISION",
+        "kind": "APPROVAL_REQUEST" if event in ("approval_request", "approval_escalated") else "APPROVAL_DECISION",
         "agent": row.requested_by or "agent",
         "summary": row.title,
         "data": {
@@ -841,7 +966,8 @@ async def _notify_realtime(row: AgentApproval, *, event: str) -> None:
             "risk_level": row.risk_level,
             "status": row.status,
             "decision_comment": row.decision_comment,
-            "notify_user_ids": ([str(row.required_user_id)] if row.required_user_id else None),
+            "notify_user_ids": notify_user_ids or ([str(row.required_user_id)] if row.required_user_id else None),
+            "escalated": event == "approval_escalated",
         },
     }
 

@@ -131,10 +131,19 @@ _PAGING_HELPERS = {"read_link_header_pages", "read_linked_pages", "read_offset_p
 #: not belong here.
 _REVIEWED: dict[str, str] = {
     "auditd": "reads a local file by byte cursor; `since_seconds` is explicitly unused, so there is no vendor window to truncate.",
+    "jamf_pro": (
+        "device context: fetch_alerts requests nothing. fetch_devices pages /api/v4/computers-inventory by page until a "
+        "short page or totalCount, pinned by test_jamf_pro.py::test_every_page_of_the_fleet_is_read."
+    ),
     "kubernetes_audit": "file_tail mode reads by byte cursor and webhook mode is pushed to; neither asks a vendor for a page.",
     "azure_event_hubs": (
         "deliberate exception, pinned by test. It re-lists a never-drained blob container from the start on every poll and "
         "de-duplicates by identity; a bounded identity set would make it re-emit forever. Do not 'fix' by symmetry."
+    ),
+    "data_lake": (
+        "never polls: fetch_alerts returns nothing (recorded context-only in the ingest OCSF class table). Its only "
+        "vendor traffic is an analyst's federated query, which follows each engine's continuation (Athena NextToken, "
+        "Databricks next_chunk_internal_link, BigQuery pageToken) up to the query's own row limit."
     ),
 }
 

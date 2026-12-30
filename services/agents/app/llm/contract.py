@@ -70,6 +70,8 @@ def _cache_parts(messages: list[Any]) -> tuple[str, str]:
 # them here meant the API had no contract at all, because this module imports
 # LangChain and the response cache. Re-exported so existing callers and tests
 # are unaffected by the split.
+from opentelemetry import trace as _otel_trace  # noqa: E402
+
 from app.llm import egress_privacy  # noqa: E402
 from app.llm.contract_rules import (  # noqa: E402,F401 — re-exported
     AGENTS_LLM_CONTRACT_ENFORCED_ENV,
@@ -172,6 +174,32 @@ def _cap_prompt_bytes(messages: list[Any]) -> list[Any]:
     return out
 
 
+async def _residency_gate(base_url: str | None, tenant_hint: str | None = None) -> None:
+    """Refuse a model call that would take a tenant's data out of its region.
+
+    The tenant is the one the call is made for: named by the caller, or the
+    one the active cost tracker was opened for (auto-triage, investigations).
+    The endpoint is the tenant's own when a BYOK override is bound for it,
+    carrying the region the resolver determined; otherwise it is this
+    deployment's model, whose region the operator declares. See
+    :mod:`app.security.residency`. A call with no tenant is not tenant data.
+    """
+    from app.core.cost_telemetry import current_cost_tracker  # noqa: PLC0415
+    from app.llm.override_context import current_override  # noqa: PLC0415
+    from app.security import residency  # noqa: PLC0415
+
+    tracker = current_cost_tracker()
+    tenant = tenant_hint or (tracker.tenant_id if tracker is not None else None)
+    if not tenant:
+        return
+    override = current_override() or {}
+    from_tenant = bool(override.get("base_url"))
+    declared = override.get("data_region")
+    await residency.check_model_call(
+        str(tenant), base_url=base_url, from_tenant=from_tenant, settings={"data_region": declared} if declared else None
+    )
+
+
 async def safe_ainvoke(llm: Any, messages: Iterable[Any], *, cache_response: bool = True, **kwargs: Any) -> Any:
     """Validate ``messages`` against the contract, then call ``llm.ainvoke``.
 
@@ -206,6 +234,13 @@ async def safe_ainvoke(llm: Any, messages: Iterable[Any], *, cache_response: boo
         if cached is not None:
             return AIMessage(content=cached, response_metadata={"aisoc_response_cache_hit": True})
 
+    # Residency before anything leaves. A cached answer above never left the
+    # process, so the gate sits here, in front of the outbound call.
+    await _residency_gate(
+        getattr(llm, "base_url", None) or getattr(llm, "openai_api_base", None),
+        str(getattr(llm, "aisoc_tenant_id", "") or "") or None,
+    )
+
     # Pseudonymize before egress, restore after. Here rather than at each
     # of the sixteen call sites, because this is the one place they all
     # already pass through, and sixteen call sites is sixteen chances to
@@ -219,8 +254,16 @@ async def safe_ainvoke(llm: Any, messages: Iterable[Any], *, cache_response: boo
     outbound = egress.redact_messages(materialised)
 
     t0 = time.monotonic()
-    result = await llm.ainvoke(outbound, **kwargs)
-    latency_ms = (time.monotonic() - t0) * 1000.0
+    # One OpenTelemetry GenAI client span per model call; _self_observe fills
+    # in the usage attributes once the provider has answered.
+    with _otel_trace.get_tracer("aisoc-agents").start_as_current_span(f"chat {model or 'model'}", kind=_otel_trace.SpanKind.CLIENT):
+        try:
+            result = await llm.ainvoke(outbound, **kwargs)
+        except Exception:
+            _self_observe(llm, model, outbound, "error", (time.monotonic() - t0) * 1000.0, None)
+            raise
+        latency_ms = (time.monotonic() - t0) * 1000.0
+        _self_observe(llm, model, outbound, "success", latency_ms, result)
     result = egress.restore(result)
     # Record token/cost against the active CostTracker (no-op if none bound), so
     # the high-volume auto-triage path is finally visible in the cost dashboard.
@@ -231,9 +274,50 @@ async def safe_ainvoke(llm: Any, messages: Iterable[Any], *, cache_response: boo
 
     if use_cache:
         content = getattr(result, "content", None)
-        if isinstance(content, str) and content:
+        # A reply cut by the token cap must not be replayed to the next identical call.
+        finish = (getattr(result, "response_metadata", None) or {}).get("finish_reason")
+        if isinstance(content, str) and content and finish != "length":
             _RESPONSE_CACHE.store(model=model, prompt=prompt, user_input=user_input, response=content)
     return result
+
+
+def _self_observe(llm: Any, model: str, outbound: list[Any], outcome: str, latency_ms: float, result: Any) -> None:
+    """Report this call as AiSOC's own AI activity. Never raises."""
+    try:
+        from app.core import self_observation as so
+        from app.core.cost_telemetry import current_cost_tracker
+        from app.core.token_usage import extract_token_usage
+
+        tracker = current_cost_tracker()
+        tenant = str(getattr(llm, "aisoc_tenant_id", "") or (tracker.tenant_id if tracker else "") or "")
+        usage = extract_token_usage(result) if result is not None else None
+        prompt_text = "\n".join(str(getattr(m, "content", m) or "") for m in outbound)
+        provider = str(getattr(llm, "aisoc_provider", "") or type(llm).__name__)
+        # Counts the provider did not report are left out, not sent as 0.
+        measured = bool(usage and usage.supports_estimate)
+        prompt_tokens = usage.prompt_tokens if measured and usage else None
+        completion_tokens = usage.completion_tokens if measured and usage else None
+        so.observer().emit(
+            tenant,
+            so.model_event(
+                agent=so.current_agent(),
+                session_id=str(tracker.run_id) if tracker else "",
+                model=model,
+                provider=provider,
+                prompt_text=prompt_text,
+                outcome=outcome,
+                latency_ms=latency_ms,
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+            ),
+        )
+        span = _otel_trace.get_current_span()
+        if span.is_recording():
+            span.set_attributes(
+                so.genai_span_attributes(model=model, provider=provider, prompt_tokens=prompt_tokens, completion_tokens=completion_tokens)
+            )
+    except Exception:  # noqa: BLE001 - self-observation must never break an LLM call
+        pass
 
 
 async def safe_astream(llm: Any, messages: Iterable[Any], **kwargs: Any):
@@ -241,6 +325,10 @@ async def safe_astream(llm: Any, messages: Iterable[Any], **kwargs: Any):
     materialised = list(messages)
     LLMInputContract.validate(materialised)
     materialised = _cap_prompt_bytes(materialised)
+    await _residency_gate(
+        getattr(llm, "base_url", None) or getattr(llm, "openai_api_base", None),
+        str(getattr(llm, "aisoc_tenant_id", "") or "") or None,
+    )
     egress = egress_privacy.open_session(
         model=_model_name(llm),
         base_url=getattr(llm, "base_url", None) or getattr(llm, "openai_api_base", None),
@@ -296,6 +384,7 @@ async def safe_chat_completions_request(
     credential_settings: Mapping[str, Any] | None = None,
     extra_headers: dict[str, str] | None = None,
     daybreak_blue: bool = False,
+    tenant_id: str | None = None,
     **extra_body: Any,
 ) -> dict[str, Any]:
     """Validate ``messages`` against the contract, then issue a generation request.
@@ -319,6 +408,7 @@ async def safe_chat_completions_request(
     materialised = list(messages)
     LLMInputContract.validate(materialised)
     materialised = _cap_prompt_bytes(materialised)
+    await _residency_gate(url, tenant_id)
 
     try:
         import httpx

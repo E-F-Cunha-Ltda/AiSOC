@@ -18,6 +18,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
 from app._health import install_health_routes, register_dependency
+from app.api.v1.endpoints.a2a import well_known_router as a2a_well_known_router
 from app.api.v1.endpoints.scim import ScimAuthFailed
 from app.api.v1.endpoints.scim import router as scim_router
 from app.api.v1.router import api_router
@@ -40,11 +41,15 @@ from app.services.plugin_manager import get_plugin_manager
 from app.services.schema_skew import readyz_probe
 from app.services.scim.resources import SCIM_CONTENT_TYPE
 from app.services.scim.resources import error_response as scim_error_response
+from app.workers.agentic_block_expiry import run_forever as run_agentic_block_expiry
 from app.workers.approval_expiry import run_forever as run_approval_expiry
+from app.workers.attacker_view import run_forever as run_attacker_view
 from app.workers.autonomy_drift import run_forever as run_autonomy_drift
 from app.workers.case_auto_close import run_forever as run_case_auto_close
+from app.workers.community_precision import run_forever as run_community_precision
 from app.workers.hunt_scheduler import run_forever as run_hunt_scheduler
 from app.workers.insider_watchlist_sweep import run_forever as run_insider_watchlist_sweep
+from app.workers.intel_actions import run_forever as run_intel_actions
 from app.workers.lake_archive_sweep import run_forever as run_lake_archive_sweep
 from app.workers.oauth_refresh import run_forever as run_oauth_refresh
 from app.workers.operating_model_sweep import run_forever as run_operating_model_sweep
@@ -53,8 +58,10 @@ from app.workers.phishing_report_intake import run_forever as run_phishing_repor
 from app.workers.report_scheduler import run_forever as run_report_scheduler
 from app.workers.retention_purge import run_forever as run_retention_purge
 from app.workers.retro_hunt_consumer import run_forever as run_retro_hunt_consumer
+from app.workers.security_lake import run_forever as run_security_lake
 from app.workers.shadow_reconcile import run_forever as run_shadow_reconcile
 from app.workers.siem_content_sweep import run_forever as run_siem_content_sweep
+from app.workers.slack_alert_delivery import run_forever as run_slack_alert_delivery
 from app.workers.war_room_sync import run_forever as run_war_room_sync
 from app.workers.weekly_digest_task import run_forever as run_weekly_digest
 
@@ -90,6 +97,11 @@ _LAKE_ARCHIVE_LOCK_TTL_SECONDS = 3600
 _OPERATING_MODEL_LOCK_TTL_SECONDS = 300
 
 _CASE_AUTO_CLOSE_LOCK_TTL_SECONDS = 1800
+_INTEL_ACTIONS_LOCK_TTL_SECONDS = 900
+_AGENTIC_BLOCK_EXPIRY_LOCK_TTL_SECONDS = 300
+_ATTACKER_VIEW_LOCK_TTL_SECONDS = 1800
+_SECURITY_LAKE_LOCK_TTL_SECONDS = 1800
+_COMMUNITY_PRECISION_LOCK_TTL_SECONDS = 3600
 # Comfortably past one pass. The scheduler's own poll is 300s and a pass
 # is bounded by the number of templates, so a lock that outlived the
 # interval would mean a replica holding it across two ticks.
@@ -340,6 +352,36 @@ REQUEST_LATENCY = Histogram(
 )
 
 
+async def _provision_workload_identities() -> None:
+    from app.api.v1.deps import SHARED_SERVICE_TOKEN_MODE_VAR, shared_service_token_mode  # noqa: PLC0415
+    from app.db.database import AsyncSessionLocal  # noqa: PLC0415
+    from app.services.workload_provisioning import DeclarationError, provision_from_environment  # noqa: PLC0415
+
+    mode = shared_service_token_mode()
+    if mode == "accept" and (settings.ENVIRONMENT or "").strip().lower() == "production":
+        logger.warning(
+            "shared service token accepted (compatibility mode)",
+            setting=f"{SHARED_SERVICE_TOKEN_MODE_VAR}=accept",
+            remedy="run make up to issue per-service credentials, then set it to refuse",
+        )
+    else:
+        logger.info("shared service token mode", mode=mode)
+
+    try:
+        async with AsyncSessionLocal() as session:
+            outcomes = await provision_from_environment(session)
+    except DeclarationError as exc:
+        if (settings.ENVIRONMENT or "").strip().lower() == "production":
+            raise RuntimeError(str(exc)) from exc
+        logger.error("workload identity declarations refused", error=str(exc))
+        return
+    except Exception as exc:  # noqa: BLE001 - a schema that predates migration 203 must not stop the API
+        logger.warning("workload identity provisioning skipped", error=str(exc).replace("\n", " ")[:300])
+        return
+    if outcomes:
+        logger.info("workload identities provisioned", outcomes=outcomes)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Application lifespan handler for startup and shutdown tasks."""
@@ -389,6 +431,12 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             logger.info("SQL migrations applied", environment=settings.ENVIRONMENT)
         except Exception as exc:
             logger.warning("SQL migration run failed", error=str(exc))
+
+    # Per-service workload identities declared at installation, and whether
+    # the shared service token is still accepted. A malformed declaration is a
+    # service that would silently keep its old credential, so production
+    # refuses to boot on one; elsewhere it is logged and skipped.
+    await _provision_workload_identities()
 
     # Initialize Neo4j graph layer
     try:
@@ -661,6 +709,89 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             "per-tenant escalation routes will not fire. Set OPERATING_MODEL_SWEEP_ENABLED=true"
         )
 
+    intel_actions_task: asyncio.Task | None = None
+    if background_workers and settings.INTEL_ACTIONS_ENABLED:
+        try:
+            intel_actions_task = asyncio.create_task(
+                _run_guarded_scheduler_worker(
+                    job_name="intel_actions",
+                    ttl_seconds=_INTEL_ACTIONS_LOCK_TTL_SECONDS,
+                    worker=run_intel_actions,
+                ),
+                name="intel_actions_worker",
+            )
+            logger.info("intel_actions worker started")
+        except Exception as exc:
+            logger.warning("intel_actions worker failed to start", error=str(exc))
+    else:
+        logger.info("intel_actions worker disabled; leaked-credential and brand intelligence will not raise proposals or cases")
+
+    agentic_block_expiry_task: asyncio.Task | None = None
+    if background_workers and settings.AGENTIC_BLOCK_EXPIRY_ENABLED:
+        try:
+            agentic_block_expiry_task = asyncio.create_task(
+                _run_guarded_scheduler_worker(
+                    job_name="agentic_block_expiry",
+                    ttl_seconds=_AGENTIC_BLOCK_EXPIRY_LOCK_TTL_SECONDS,
+                    worker=run_agentic_block_expiry,
+                ),
+                name="agentic_block_expiry_worker",
+            )
+            logger.info("agentic_block_expiry worker started")
+        except Exception as exc:
+            logger.warning("agentic_block_expiry worker failed to start", error=str(exc))
+    else:
+        logger.info("agentic_block_expiry worker disabled; containment blocks will stand until removed")
+
+    attacker_view_task: asyncio.Task | None = None
+    if background_workers and settings.AGENTIC_ATTACKER_VIEW_ENABLED:
+        try:
+            attacker_view_task = asyncio.create_task(
+                _run_guarded_scheduler_worker(
+                    job_name="attacker_view",
+                    ttl_seconds=_ATTACKER_VIEW_LOCK_TTL_SECONDS,
+                    worker=run_attacker_view,
+                ),
+                name="attacker_view_worker",
+            )
+            logger.info("attacker_view worker started")
+        except Exception as exc:
+            logger.warning("attacker_view worker failed to start", error=str(exc))
+    else:
+        logger.info("attacker_view worker disabled; snapshots are taken only when someone asks")
+
+    security_lake_task: asyncio.Task | None = None
+    if background_workers and settings.SECURITY_LAKE_EXPORT_ENABLED:
+        try:
+            security_lake_task = asyncio.create_task(
+                _run_guarded_scheduler_worker(
+                    job_name="security_lake_export",
+                    ttl_seconds=_SECURITY_LAKE_LOCK_TTL_SECONDS,
+                    worker=run_security_lake,
+                ),
+                name="security_lake_export_worker",
+            )
+            logger.info("security_lake_export worker started")
+        except Exception as exc:
+            logger.warning("security_lake_export worker failed to start", error=str(exc))
+    else:
+        logger.info("security_lake_export worker disabled; findings will not reach tenants' Security Lake sources")
+
+    community_precision_task: asyncio.Task | None = None
+    if background_workers and settings.AISOC_COMMUNITY_PRECISION_URL:
+        try:
+            community_precision_task = asyncio.create_task(
+                _run_guarded_scheduler_worker(
+                    job_name="community_precision",
+                    ttl_seconds=_COMMUNITY_PRECISION_LOCK_TTL_SECONDS,
+                    worker=run_community_precision,
+                ),
+                name="community_precision_worker",
+            )
+            logger.info("community_precision worker started")
+        except Exception as exc:
+            logger.warning("community_precision worker failed to start", error=str(exc))
+
     case_auto_close_task: asyncio.Task | None = None
     if background_workers and settings.CASE_AUTO_CLOSE_ENABLED:
         try:
@@ -787,6 +918,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         except Exception as exc:
             logger.warning("outbound_webhook worker failed to start", error=str(exc))
 
+    slack_alert_task: asyncio.Task | None = None
+    if background_workers:
+        try:
+            slack_alert_task = asyncio.create_task(run_slack_alert_delivery(), name="slack_alert_delivery_worker")
+            logger.info("slack_alert_delivery worker started")
+        except Exception as exc:
+            logger.warning("slack_alert_delivery worker failed to start", error=str(exc))
+
     # Phase 2.6 — flip /readyz to 200. All lifespan-managed
     # dependencies have been touched at this point (DB, Redis,
     # Neo4j, schedulers); the load balancer can route traffic
@@ -837,6 +976,48 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         except Exception as exc:
             logger.warning("approval_expiry worker shutdown error", error=type(exc).__name__)
 
+    if intel_actions_task is not None and not intel_actions_task.done():
+        intel_actions_task.cancel()
+        try:
+            await intel_actions_task
+        except asyncio.CancelledError:
+            logger.debug("intel_actions worker cancelled during shutdown")
+        except Exception as exc:
+            logger.warning("intel_actions worker shutdown error", error=type(exc).__name__)
+
+    if attacker_view_task is not None and not attacker_view_task.done():
+        attacker_view_task.cancel()
+        try:
+            await attacker_view_task
+        except asyncio.CancelledError:
+            logger.debug("attacker_view worker cancelled during shutdown")
+        except Exception as exc:
+            logger.warning("attacker_view worker shutdown error", error=type(exc).__name__)
+    if agentic_block_expiry_task is not None and not agentic_block_expiry_task.done():
+        agentic_block_expiry_task.cancel()
+        try:
+            await agentic_block_expiry_task
+        except asyncio.CancelledError:
+            logger.debug("agentic_block_expiry worker cancelled during shutdown")
+        except Exception as exc:
+            logger.warning("agentic_block_expiry worker shutdown error", error=type(exc).__name__)
+
+    if security_lake_task is not None and not security_lake_task.done():
+        security_lake_task.cancel()
+        try:
+            await security_lake_task
+        except asyncio.CancelledError:
+            logger.debug("security_lake_export worker cancelled during shutdown")
+        except Exception as exc:
+            logger.warning("security_lake_export worker shutdown error", error=type(exc).__name__)
+    if community_precision_task is not None and not community_precision_task.done():
+        community_precision_task.cancel()
+        try:
+            await community_precision_task
+        except asyncio.CancelledError:
+            logger.debug("community_precision worker cancelled during shutdown")
+        except Exception as exc:
+            logger.warning("community_precision worker shutdown error", error=type(exc).__name__)
     if case_auto_close_task is not None and not case_auto_close_task.done():
         case_auto_close_task.cancel()
         try:
@@ -919,6 +1100,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     for task, label in (
         (report_scheduler_task, "report_scheduler"),
         (outbound_webhook_task, "outbound_webhook"),
+        (slack_alert_task, "slack_alert_delivery"),
         (war_room_sync_task, "war_room_sync"),
     ):
         if task is not None and not task.done():
@@ -1020,6 +1202,8 @@ def create_application() -> FastAPI:
 
     # Routers
     app.include_router(api_router)
+    # The A2A Agent Card lives at a fixed path outside /api/v1.
+    app.include_router(a2a_well_known_router)
     app.include_router(saml_router)
     app.include_router(oidc_router)
     # SCIM is mounted at /scim/v2 rather than under /api/v1. An identity

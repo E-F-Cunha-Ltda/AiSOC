@@ -334,10 +334,12 @@ class Settings(BaseSettings):
     # Public base URL of the analyst console (e.g. https://soc.example.com) —
     # used as the default ``return_to`` after a successful OAuth callback so
     # the operator lands back on /onboarding with the verify-data-flowing
-    # screen already polling, and as the origin of published replay share
-    # links. Empty falls back to this install's own local console rather than
-    # to any particular deployment's hostname.
-    CONSOLE_PUBLIC_BASE_URL: str = ""
+    # screen already polling, and as the origin of published replay and Slack
+    # alert links. Accept the console origin already set by Compose and Helm.
+    CONSOLE_PUBLIC_BASE_URL: str = Field(
+        default="",
+        validation_alias=AliasChoices("CONSOLE_PUBLIC_BASE_URL", "AISOC_CONSOLE_URL"),
+    )
 
     # Deployment-neutral fallback for operator-facing absolute URLs
     # (published replay links, tenant invite links) when
@@ -580,6 +582,41 @@ class Settings(BaseSettings):
         default=False,
         validation_alias=AliasChoices("CASE_AUTO_CLOSE_ENABLED", "AISOC_CASE_AUTO_CLOSE_ENABLED"),
     )
+    # Threat intelligence turned into action (app/services/intel_actions.py):
+    # proposes password resets for leaked credentials and opens takedown cases
+    # for brand impersonation. On by default because every outcome waits for a
+    # person: a proposal is an approval, a case is work to do. Each tenant can
+    # switch either response off in the console.
+    INTEL_ACTIONS_ENABLED: bool = Field(
+        default=True,
+        validation_alias=AliasChoices("INTEL_ACTIONS_ENABLED", "AISOC_INTEL_ACTIONS_ENABLED"),
+    )
+    INTEL_ACTIONS_INTERVAL_SECONDS: int = 300
+    # Agentic containment blocks that a tenant's policy gives an end time are
+    # released by this sweep, through governed dispatch. On by default: with
+    # no policy that sets an expiry there is nothing for it to release, and
+    # a block a tenant asked to end must not depend on a second switch.
+    AGENTIC_BLOCK_EXPIRY_ENABLED: bool = Field(
+        default=True,
+        validation_alias=AliasChoices("AGENTIC_BLOCK_EXPIRY_ENABLED", "AISOC_AGENTIC_BLOCK_EXPIRY_ENABLED"),
+    )
+    AGENTIC_BLOCK_EXPIRY_INTERVAL_SECONDS: int = 60
+    # Takes each tenant's attacker's-eye snapshot when its own interval is up
+    # (``app.services.attacker_view``). On by default: a tenant that has not
+    # turned the view on is read and left alone, and one that has must not
+    # depend on a second switch. This is how often it checks who is due.
+    AGENTIC_ATTACKER_VIEW_ENABLED: bool = True
+    AGENTIC_ATTACKER_VIEW_CHECK_SECONDS: int = 900
+    # Findings delivered into each opted-in tenant's Amazon Security Lake as
+    # OCSF Parquet (app/services/security_lake.py). Tenants opt in through
+    # their own settings, so the worker runs by default and does nothing for
+    # a tenant that has not. Security Lake asks for objects at least five
+    # minutes apart, hence the 900s default.
+    SECURITY_LAKE_EXPORT_ENABLED: bool = Field(
+        default=True,
+        validation_alias=AliasChoices("SECURITY_LAKE_EXPORT_ENABLED", "AISOC_SECURITY_LAKE_EXPORT_ENABLED"),
+    )
+    SECURITY_LAKE_EXPORT_INTERVAL_SECONDS: int = 900
     CASE_AUTO_CLOSE_AFTER_DAYS: int = 7
     CASE_AUTO_CLOSE_INTERVAL_SECONDS: int = 3600
     CASE_AUTO_CLOSE_BATCH_LIMIT: int = 500
@@ -679,6 +716,9 @@ class Settings(BaseSettings):
     # kept as a backward-compatible alias for older deployments.
     KAFKA_BOOTSTRAP_SERVERS: str = "localhost:9092"
     KAFKA_BROKERS: str = "localhost:9092"
+    # The auto-triage worker consumes this topic.  The API only writes to it
+    # indirectly through the fusion outbox for directly submitted alerts.
+    KAFKA_TOPIC_ALERTS_FUSED: str = "aisoc.alerts.fused"
 
     # OpenSearch. This service constructs no OpenSearch client; the value is
     # read only by esql_runner's SSRF allow-list, as the host an operator is
@@ -908,6 +948,11 @@ class Settings(BaseSettings):
     AISOC_EASM_CENSYS_API_ID: str = ""
     AISOC_EASM_CENSYS_API_SECRET: str = ""
     AISOC_EASM_ACTIVE_SCAN_ENABLED: bool = False  # lightweight port probe; off by default
+    # The missing-authentication sweep (``app.services.auth_sweep``) refuses
+    # private, loopback, link-local and reserved addresses so a tenant's asset
+    # list cannot point it inside the deployment's own network. A lab that
+    # deliberately sweeps such addresses turns this on; production leaves it off.
+    AISOC_EASM_ALLOW_PRIVATE_TARGETS: bool = False
     AISOC_EASM_SCAN_PORTS: list[int] = [22, 80, 443, 8080, 8443, 3389]
 
     @field_validator("AISOC_EASM_SCAN_PORTS", mode="before")
@@ -958,6 +1003,25 @@ class Settings(BaseSettings):
     # and ``.local`` / ``.internal`` / ``.lan`` hostnames are always
     # implicitly allowed.
     AISOC_AIRGAP_ALLOWLIST: list[str] = []
+    # Where this deployment keeps tenant data (Postgres, the event lake) and
+    # where its own model endpoint processes prompts, as a cloud region
+    # ("eu-west-1") or a geography ("eu"). Declarations by the operator, read
+    # by per-tenant residency (app/services/residency.py). Unset means unknown,
+    # and an unknown region satisfies no tenant that enforces residency.
+    AISOC_DATA_REGION: str = ""
+    AISOC_LLM_REGION: str = ""
+    # Community rule precision (app/services/community_precision.py). The URL
+    # of the collector this deployment publishes to and reads from; empty
+    # means nothing is exchanged. COLLECTOR makes this deployment accept
+    # other deployments' contributions and publish the pooled figures.
+    AISOC_COMMUNITY_PRECISION_URL: str = ""
+    # The bearer token this deployment presents to the collector, issued by
+    # whoever runs it; and, on a collector, the tokens it accepts. A collector
+    # with none accepts nothing. Comma-separated.
+    AISOC_COMMUNITY_PRECISION_TOKEN: str = ""
+    AISOC_COMMUNITY_PRECISION_COLLECTOR: bool = False
+    AISOC_COMMUNITY_PRECISION_COLLECTOR_TOKENS: str = ""
+    AISOC_COMMUNITY_PRECISION_INTERVAL_SECONDS: int = 86400
 
     @field_validator("AISOC_AIRGAP_ALLOWLIST", mode="before")
     @classmethod

@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import time
 from typing import Any
 
@@ -59,6 +58,7 @@ from app.investigator.prompt_sanitizer import sanitize_text, wrap_untrusted
 from app.llm import safe_ainvoke
 from app.llm.factory import make_chat_model
 from app.llm.prompt_registry import prompt_text
+from app.llm.structured_output import close_truncated_json as _close_truncated_json
 from app.llm.structured_output import extract_json_block
 from app.memory.precedent import Precedent
 from app.memory.precedent import render_for_prompt as render_precedent
@@ -126,6 +126,7 @@ _metrics: dict[str, Any] = {
     # is the same defect one level up: a *conclusion* whose provenance
     # resolves to nothing, rather than an indicator or a tool result.
     "unsupported_decisive_claims": 0,
+    "expected_activity_close_blocked": 0,
     # Phase 7. A closure the tenant's policy allowed and measured performance
     # did not: either this model/prompt/class has never been graded closing
     # alerts, under the strict posture, or it has been graded and fell short.
@@ -391,6 +392,12 @@ def _build_alert_context(state: InvestigationState, *, nonce: str) -> str:
     if questions:
         preamble.append(str(questions))
 
+    # Expected activity (#2558): computed before this prompt, and already
+    # wrapped by its renderer, so it is not sanitised again here.
+    expected = (state.expected_activity or {}).get("block")
+    if expected:
+        preamble.append(str(expected))
+
     # Not sanitised again on the way in: the retrieval already capped and
     # sanitised each chunk, and `render_runbooks` fences the result. Running
     # `sanitize_text` over the rendered block would rewrite the nonce markers
@@ -471,60 +478,6 @@ def _render_business_context(bc: dict[str, Any] | None) -> str:
         "Omit the object entirely rather than citing anything else."
     )
     return "\n".join(lines)
-
-
-def _close_truncated_json(fragment: str) -> str:
-    """Close an object the model started and did not finish.
-
-    Small local models stop mid-object more or less routinely — with
-    ``finish_reason: "stop"``, not a token limit, so there is nothing to raise
-    by giving them more room. Measured against the model CORE ships
-    (``llama3.2:3b-instruct-q4_K_M``), a triage response arrived as::
-
-        {
-          "verdict": "true_positive",
-          "confidence": 0.8,
-          "rationale": "…uncertainty remains due to the lack of IOCs.
-
-    with the closing quote and brace simply absent. Every field the caller
-    reads was present and correct; the response was discarded and the alert
-    fell through to deterministic triage.
-
-    This closes any open string and any unclosed brackets, and does nothing
-    else. It cannot invent a field: a fragment that never reached ``verdict``
-    still parses to an object without one, and the caller's
-    ``normalize_disposition(..., default=TRUE_POSITIVE)`` fails safe to the
-    conservative verdict exactly as it does for a malformed response today.
-    """
-    in_string = False
-    escaped = False
-    stack: list[str] = []
-    for ch in fragment:
-        if escaped:
-            escaped = False
-            continue
-        if ch == "\\" and in_string:
-            escaped = True
-            continue
-        if ch == '"':
-            in_string = not in_string
-            continue
-        if in_string:
-            continue
-        if ch in "{[":
-            stack.append("}" if ch == "{" else "]")
-        elif ch in "}]" and stack:
-            stack.pop()
-
-    repaired = fragment
-    if in_string:
-        # Drop a dangling escape before closing, or the quote is consumed by it.
-        if escaped:
-            repaired = repaired[:-1]
-        repaired += '"'
-    # A trailing comma or bare key left by the cut is not recoverable; strip it.
-    repaired = re.sub(r",\s*$", "", repaired)
-    return repaired + "".join(reversed(stack))
 
 
 _NEUTRAL_CONFIDENCE = 0.5
@@ -877,6 +830,12 @@ async def run_auto_triage(state: InvestigationState) -> InvestigationState:
         default_threshold=AUTO_CLOSE_THRESHOLD,
     )
     should_auto_close = verdict in AUTO_CLOSEABLE_DISPOSITIONS and closure.allowed
+    if should_auto_close and (state.raw_alert or {}).get("triage_only"):
+        # A directly submitted alert (e.g. CloudPilot's URL monitor) is
+        # asking for an AI reading, not for the AI to own its lifecycle.
+        # Closing it would make the next monitor scan create it again.
+        should_auto_close = False
+        state.add_finding("Auto-close withheld: this alert was submitted for triage only.")
 
     # Phase 7. The threshold above compares the model's own `confidence`
     # field against a number, and that is the whole of the numeric gate on
@@ -961,6 +920,18 @@ async def run_auto_triage(state: InvestigationState) -> InvestigationState:
             unsupported=[c.phrase for c in claim_support.unsupported][:10],
             contradicted=[c.phrase for c in claim_support.contradicted][:10],
             contradicted_by=list(claim_support.contradicted_by)[:10],
+        )
+
+    # Expected activity (#2558) is context for a reviewer and a reason to
+    # look later, never a reason to close: a duty that matched is exactly what
+    # a compromised administrator account produces, so an alert it matched is
+    # always left for a person.
+    if should_auto_close and ((state.expected_activity or {}).get("snapshot") or {}).get("status") == "match":
+        _metrics["expected_activity_close_blocked"] += 1
+        should_auto_close = False
+        state.add_finding(
+            "Auto-close blocked: the actor, action and target match a recorded expected activity, "
+            "which lowers review priority at most and never closes a finding. Routed to manual review."
         )
 
     # Prompt-injection L0 demotion: a high-severity injection signal always

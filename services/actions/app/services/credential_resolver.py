@@ -48,6 +48,16 @@ VENDOR_CREDENTIAL_MAP: dict[str, dict[str, str]] = {
         "client_secret": "cs_client_secret",
         "base_url": "cs_base_url",
     },
+    # The api_client config `velociraptor config api_client` writes, field by
+    # field. All four decide where the action goes and whose identity it
+    # spends, so all four are protected below.
+    "velociraptor": {
+        "api_connection_string": "velociraptor_api_connection_string",
+        "ca_certificate": "velociraptor_ca_certificate",
+        "client_cert": "velociraptor_client_cert",
+        "client_private_key": "velociraptor_client_private_key",
+        "org_id": "velociraptor_org_id",
+    },
     "defender": {
         "tenant_id": "mde_tenant_id",
         "client_id": "mde_client_id",
@@ -79,6 +89,22 @@ VENDOR_CREDENTIAL_MAP: dict[str, dict[str, str]] = {
         "access_key": "aws_access_key_id",
         "secret_key": "aws_secret_access_key",
         "region": "aws_region",
+    },
+    # The GCP arms (service-account disable, key revoke, compute quarantine
+    # and snapshot) are registered as `gcp` and served by whichever GCP
+    # connector the tenant saved. With no entry here the saved key was
+    # dropped and every GCP verb ended "credentials not configured".
+    "gcp": {
+        "service_account_json": "gcp_service_account_key",
+        "project_id": "project_id",
+    },
+    # Workload arms on Azure Resource Manager (VM quarantine, disk snapshot).
+    # The same app registration as Entra, with an RBAC role on the
+    # subscription; served by `azure_activity` or `azure_entra`.
+    "azure": {
+        "tenant_id": "azure_tenant_id",
+        "client_id": "azure_client_id",
+        "client_secret": "azure_client_secret",
     },
     "aws_security_groups": {
         "access_key": "aws_access_key_id",
@@ -196,14 +222,21 @@ CONNECTION_OR_CREDENTIAL_FIELDS: frozenset[str] = frozenset(
         "admin_email",
         # transport trust
         "ssl_verify",
+        # mutual-TLS identity (Velociraptor's api_client config)
+        "api_connection_string",
+        "ca_certificate",
+        "client_cert",
+        "client_private_key",
         # scope locators: which tenant/subscription/zone the credential acts on
         "tenant_id",
         "subscription_id",
+        "project_id",
         "resource_group",
         "workspace_name",
         "region",
         "zone_id",
         "account_id",
+        "org_id",
     }
 )
 

@@ -356,11 +356,13 @@ fi
 # ── 4. Datastores — probed, not just 'running' ──────────────────────────────
 head2 "Datastores"
 
+schema_present=0
 if svc_running postgres; then
   if dc_exec postgres pg_isready -U aisoc -d aisoc >/dev/null; then
     pass "postgres accepting connections"
     tables="$(dc_exec postgres psql -U aisoc -d aisoc -tAc "select count(*) from information_schema.tables where table_schema='public'" | tr -d '[:space:]')"
     if [ "${tables:-0}" -gt 0 ] 2>/dev/null; then
+      schema_present=1
       pass "postgres schema present (${tables} tables)"
     else
       fail "postgres has no tables — migrations did not run" "$COMPOSE_HINT logs api | grep -i migrat"
@@ -490,15 +492,19 @@ if svc_running ingest-worker; then
   esac
 fi
 
-# Fusion has no HTTP health route in every build, so it is checked by whether
-# its consumer actually joined the group — the thing that matters.
+# /health stays green when the consumer is detached. /readyz also checks
+# the subscription and required dependencies on this same deployment.
 if svc_running fusion; then
-  # Probe the service rather than grepping its log. A log line scrolls out of
-  # retention and a restart loses it, so log-grep reported a working fusion as
-  # broken. The HTTP probe answers the same question durably.
-  fusion_code="$(http_ok "${AISOC_FUSION_URL:-$(svc_base_url fusion 8003 http://localhost:8003)}/health" 6)"
+  fusion_base="${AISOC_FUSION_URL:-$(svc_base_url fusion 8003 http://localhost:8003)}"
+  fusion_code="$(http_ok "${fusion_base}/health" 6)"
   if [ "$fusion_code" = "200" ]; then
-    pass "fusion healthy"
+    fusion_ready="$(http_ok "${fusion_base}/readyz" 8)"
+    case "$fusion_ready" in
+      200) pass "fusion ready" ;;
+      503) fail "fusion is alive but NOT ready — event processing may be stalled" "curl -s ${fusion_base}/readyz   # check subscriptions and dependencies" ;;
+      404) warn "fusion has no /readyz — cannot confirm event processing" "$COMPOSE_HINT logs fusion | tail -40" ;;
+      *)   fail "cannot confirm fusion readiness at ${fusion_base}/readyz (status $fusion_ready)" "$COMPOSE_HINT logs fusion | tail -40" ;;
+    esac
   elif $COMPOSE logs fusion 2>/dev/null | grep -q 'Fusion worker started'; then
     warn "fusion started but its HTTP health route did not answer" "$COMPOSE_HINT logs fusion | tail -40"
   else
@@ -625,12 +631,17 @@ fi
 
 # ── 6. Pipeline ─────────────────────────────────────────────────────────────
 head2 "Pipeline"
-alerts="$(dc_exec postgres psql -U aisoc -d aisoc -tAc 'select count(*) from alerts' | tr -d '[:space:]')"
-if [ -n "${alerts:-}" ]; then
-  if [ "${alerts:-0}" -gt 0 ] 2>/dev/null; then
-    pass "alerts table has ${alerts} row(s)"
-  else
+if [ "$schema_present" = "1" ]; then
+  # A partial migration can leave other public tables in place but no alerts.
+  # Repeat the query without dc_exec's stderr redirection in the diagnostic hint.
+  alert_query='select count(*) from alerts'
+  if ! alerts="$(dc_exec postgres psql -U aisoc -d aisoc -tAc "$alert_query")" || [[ ! "$alerts" =~ ^[0-9]+$ ]]; then
+    fail "postgres could not count alerts — pipeline state unknown" \
+         "$COMPOSE_HINT exec -T postgres psql -U aisoc -d aisoc -c '$alert_query'"
+  elif [ "$alerts" = "0" ]; then
     warn "no alerts yet — the pipeline has not produced one" "prove it end to end: make smoke"
+  else
+    pass "alerts table has ${alerts} row(s)"
   fi
 fi
 

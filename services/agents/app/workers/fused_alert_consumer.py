@@ -78,10 +78,12 @@ from app.agents.triage_agent import run_triage
 from app.confidence.groundedness import score_groundedness
 from app.context import cloud_posture as cloud_posture_module
 from app.context import dispositions as dispositions_module
+from app.context import expected_activity as expected_activity_module
 from app.context import identity as identity_module
 from app.context import knowledge_base, vendor_evidence
 from app.context import privilege as privilege_module
 from app.context import triage_questions as triage_questions_module
+from app.context.expected_activity_store import ExpectedActivityStore
 from app.context.tenant_skills import select_skill
 from app.context.triage_questions_store import TriageQuestionStore
 from app.core.cost_governor import Decision, get_governor
@@ -492,6 +494,9 @@ def build_state(message: dict[str, Any]) -> InvestigationState | None:
         "connector_type": alert.get("connector_type"),
         "source_event_ids": alert.get("source_event_ids", []),
     }
+    if message.get("triage_only") is True:
+        # A directly submitted alert asks for context, not lifecycle control.
+        raw_alert["triage_only"] = True
     # Deterministic, replay-stable run id (issue #571) — same alert + workflow
     # version ⇒ same run, so replays are idempotent in the ledger.
     run_id = uuid.uuid5(_NAMESPACE, f"{alert_row_id}:{WORKFLOW_VERSION}") if alert_row_id else uuid.uuid4()
@@ -630,6 +635,7 @@ class FusedAlertTriageWorker:
         # cache survives between alerts; with one per alert it would read
         # Postgres on every message and the cache would buy nothing.
         self._triage_questions = TriageQuestionStore()
+        self._expected_activity = ExpectedActivityStore()
         # Parity 6.9. Concurrency across entities, order within one.
         # Declared here rather than created in `start` so a test that
         # builds this worker without a broker still has lanes — the same
@@ -1078,6 +1084,7 @@ class FusedAlertTriageWorker:
         if state is None:
             logger.warning("auto_triage_worker.unprocessable", keys=sorted(message.keys()) if isinstance(message, dict) else None)
             return None
+        triage_only = bool((state.raw_alert or {}).get("triage_only"))
         retriage = message.get("_retriage") if isinstance(message, dict) else None
         if not isinstance(retriage, dict):
             retriage = None
@@ -1111,6 +1118,21 @@ class FusedAlertTriageWorker:
         # anything here, and the free-text label decides nothing. After the
         # business-context block above, because a rule may have changed the
         # alert the questions are asked of.
+        # Expected activity (#2558): computed before the prompt, without the
+        # model, and recorded once with the verdict. A store that cannot read
+        # its table answers ``LookupFailed``, which the assessment names
+        # rather than treating as "nothing configured".
+        with timer.measure("expected_activity"):
+            try:
+                duties = await self._expected_activity.for_tenant(str(state.tenant_id) if state.tenant_id else None)
+                assessment = expected_activity_module.assess(state.raw_alert or {}, duties)
+                state.expected_activity = {
+                    "snapshot": assessment.to_snapshot(),
+                    "block": assessment.render_for_prompt(nonce=uuid.uuid4().hex),
+                }
+            except Exception as exc:  # noqa: BLE001 - never break triage
+                logger.warning("expected_activity.assess_failed", error=str(exc))
+
         with timer.measure("triage_questions"):
             answers, skipped = await self._answer_triage_questions(state)
         if answers or skipped:
@@ -1144,7 +1166,7 @@ class FusedAlertTriageWorker:
         # trust (human prior, or corroborated high-confidence AI prior).
         # A re-triage exists because new evidence arrived: a prior verdict for
         # the same signature is exactly what it must not be answered from.
-        if _memory_suppression_enabled() and retriage is None:
+        if _memory_suppression_enabled() and retriage is None and not triage_only:
             with timer.measure("memory_suppression"):
                 suppressed = await self._maybe_suppress_from_memory(state, fingerprint, bc_matched, writer=writer)
             if suppressed is not None:
@@ -1262,6 +1284,7 @@ class FusedAlertTriageWorker:
                             base_url=cfg.base_url if getattr(cfg, "base_url_from_tenant", False) else None,
                             model=cfg.model if getattr(cfg, "model_from_tenant", False) else None,
                             daybreak_blue=getattr(cfg, "daybreak_blue", False),
+                            data_region=getattr(cfg, "data_region", None) if getattr(cfg, "base_url_from_tenant", False) else None,
                         ),
                     ):
                         state, tier = await self._llm_triage(state)
@@ -1301,14 +1324,11 @@ class FusedAlertTriageWorker:
                 with timer.measure("playbooks"):
                     playbook_outcome = (
                         await alert_trigger.run_for_alert(state)
-                        if writer.fires_playbooks
-                        else alert_trigger.TriggerOutcome(skipped_reason="replay: playbooks are not fired")
+                        if writer.fires_playbooks and not triage_only
+                        else alert_trigger.TriggerOutcome(skipped_reason="triage-only submission: playbooks are not fired")
                     )
-                if playbook_outcome.matched:
-                    state.add_finding(
-                        f"Playbooks matched: {', '.join(playbook_outcome.matched)}"
-                        + (f" ({len(playbook_outcome.executed)} ran, {len(playbook_outcome.previewed)} previewed)")
-                    )
+                for finding in alert_trigger.outcome_findings(playbook_outcome):
+                    state.add_finding(finding)
             except Exception as exc:  # noqa: BLE001
                 # A playbook failure must not lose the triage result it was
                 # attached to.
@@ -1377,7 +1397,7 @@ class FusedAlertTriageWorker:
 
         # Wave 1 — write the durable outcome back as a per-signature prior so
         # autonomous closures compound (a later identical alert can suppress).
-        if _memory_writeback_enabled() and verdict:
+        if _memory_writeback_enabled() and verdict and not triage_only:
             with contextlib.suppress(Exception):
                 await writer.record_outcome(
                     str(state.tenant_id),
@@ -1400,7 +1420,7 @@ class FusedAlertTriageWorker:
         # High-confidence FP/BTP already terminated (status COMPLETED) and
         # skip enrichment. Best-effort: the verdict is already durable, so an
         # enrichment/investigation failure never fails the triage outcome.
-        escalated = state.status is not AgentStatus.COMPLETED
+        escalated = state.status is not AgentStatus.COMPLETED and not triage_only
         if escalated:
             # A cached verdict or a circuit-open decision permits review, not
             # a new paid graph. In particular a cached needs_review must not
@@ -1420,21 +1440,25 @@ class FusedAlertTriageWorker:
         # there, so "requires_approval" described an approval nobody could
         # grant — the responder app's queue had no producer at all.
         with timer.measure("approvals"):
-            approvals = await self._raise_approvals(state, writer=writer)
+            approvals = [] if triage_only else await self._raise_approvals(state, writer=writer)
 
         # Close the loop with the SIEM that raised this alert. Runs last and
         # fails soft: the verdict is already durable, and an unreachable
         # Splunk must not re-drive the retry path and dead-letter an alert
         # that was triaged correctly.
         with timer.measure("writeback"):
-            source_writeback = await self._write_back_to_source(state, verdict, confidence, rationale=_rationale_of(state), writer=writer)
+            source_writeback = (
+                None
+                if triage_only
+                else await self._write_back_to_source(state, verdict, confidence, rationale=_rationale_of(state), writer=writer)
+            )
 
         shadow = isinstance(writer, ShadowModeTriageWriter)
         if isinstance(writer, ShadowModeTriageWriter) and writer.recorded:
             _METRICS["shadow_decisions_recorded"] += 1
 
         retriaged: list[dict[str, Any]] = []
-        if retriage is None and not shadow:
+        if retriage is None and not shadow and not triage_only:
             with timer.measure("retriage"):
                 retriaged = await self._retriage_story(message)
 
@@ -1444,7 +1468,7 @@ class FusedAlertTriageWorker:
             verdict=verdict,
             confidence=float(confidence or 0.0),
             tier=tier,
-            auto_closed=state.status is AgentStatus.COMPLETED,
+            auto_closed=state.status is AgentStatus.COMPLETED and not triage_only,
             escalated=escalated,
         )
         logger.info(
@@ -2238,12 +2262,13 @@ class FusedAlertTriageWorker:
             proposed_actions=recommendations,
             business_context=state.business_context,
             business_impact=state.business_impact,
+            expected_activity=(state.expected_activity or {}).get("snapshot"),
             # Phase 4.5. The reads that happened, as ledger rows, in the same
             # transaction as the verdict they informed. `None` when the
             # pre-fetch is off, which writes no rows and restores the
             # previous shape exactly.
             vendor_reads=(state.vendor_evidence.as_state()["reads"] if getattr(state, "vendor_evidence", None) is not None else None),
-            auto_closed=state.status is AgentStatus.COMPLETED,
+            auto_closed=state.status is AgentStatus.COMPLETED and not bool((state.raw_alert or {}).get("triage_only")),
             iterations=state.iteration_count,
             tokens=tokens,
             cost_usd=(cost or CostSummary()).measured_usd,

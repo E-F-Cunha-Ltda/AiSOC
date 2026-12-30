@@ -88,7 +88,8 @@ If the assistant asks for permission to call `aisoc_*` tools, that's expected â€
 
 ## Tools exposed
 
-The server advertises **22 tools** to your assistant. Discovery tools list things, deep-dive tools fetch one thing, the lake-query pair lets agents run governed SELECTs over the warm tier, and the replay tools expose the agent's own reasoning:
+
+The server advertises **61 tools** to your assistant. Discovery tools list things, deep-dive tools fetch one thing, the lake-query pair lets agents run governed SELECTs over the warm tier, and the replay tools expose the agent's own reasoning:
 
 ```mermaid
 graph LR
@@ -126,20 +127,59 @@ graph LR
 |---|---|
 | `aisoc_list_alerts` | Page through alerts with filters (severity, status, time range). |
 | `aisoc_get_alert` | Full alert detail including enrichments and matched detections. |
+| `aisoc_scale_report` | The dated scale report from committed performance runs; not an SLO. |
+| `aisoc_executable_gap` | Rules on disk versus rules the engine runs, per source, and why. |
+| `aisoc_intel_actions` | What threat intelligence led to: proposed password resets and takedown cases. |
+| `aisoc_security_lake_deliveries` | Findings delivered to the tenant's Security Lake source, and any failures. |
+| `aisoc_residency_posture` | The tenant's data region, its destinations against it, and residency refusals. |
+| `aisoc_rule_precision` | Each rule's precision here beside the pooled figure across deployments. |
+| `aisoc_federated_search` | One search across SIEMs and data lakes, queried in place. |
+| `aisoc_archive_iceberg` | The archive as an Iceberg table, and how to read it. |
 | `aisoc_list_cases` | Page through cases with filters (status, owner, priority). |
 | `aisoc_get_case` | Full case detail including timeline and linked alerts. |
 | `aisoc_drill_targets` | Techniques a purple-team drill should exercise first, from this tenant's own evidence. |
+| `aisoc_case_shares` | Outside responders a case is shared with, and what each grant shows. |
+| `aisoc_forensic_collection_plan` | Velociraptor artifacts a collection on the case would gather, each with its reason. |
+| `aisoc_list_forensic_collections` | Forensic collections requested on a case and whether they ran. |
+| `aisoc_read_forensic_collection` | State of an approved collection and a bounded page of what it found. |
 | `aisoc_query_detections` | Search detection rules by name, MITRE technique, or tag. |
+| `aisoc_ai_threat_coverage` | MITRE ATLAS and OWASP LLM Top 10 coverage by loaded rules, with gaps; ATT&CK-only coverage reported apart. |
 | `aisoc_get_detection_rule` | Inspect a single rule (logic, fixtures, FP notes). |
+| `aisoc_aisoc_agents_observed` | AiSOC's own agents as its AI runtime rules see them, with the alerts raised on their calls. |
+| `aisoc_get_rule_fixtures` | A custom rule's fixtures and whether its saved body passes them. |
+| `aisoc_threat_informed_gaps` | Techniques with no executable rule, ranked by the groups that target this tenant. |
+| `aisoc_list_rule_exceptions` | A rule's tenant exceptions: conditions, reason, author, expiry and how many alerts each has suppressed. See [detection exceptions](../console/detection-exceptions). |
+| `aisoc_list_expected_activity` | The duties triage checks findings against. See [expected activity](../console/expected-activity). |
+| `aisoc_preview_expected_activity` | What triage would record about one stored alert against the duties as they are now. |
+| `aisoc_host_inventory` | Hosts that sent telemetry whether or not they alerted, the collectors that relayed them, and registered hosts and collectors that are reporting, quiet, stale or silent. |
+| `aisoc_list_agentic_actors` | Sources whose requests show an AI attack agent's tempo, agentic first, with the signals behind each classification. |
+| `aisoc_agentic_actor_alerts` | Every alert one AI attack agent caused in the window, with its story, stage and whether the story moved at machine speed. |
+| `aisoc_list_agentic_behaviours` | What agents did once in, by kind: web shell chains, tooling installs, callback rotation, first model-API calls and credential-and-privilege bursts. |
+| `aisoc_agentic_decoys` | Which important assets have a decoy beside them, and each decoy's touches, sources and fake wins. |
+| `aisoc_agentic_containment` | Whether each kind of agentic intrusion is contained off, in preview or live, with which actions, the authorised test windows that stand it down, and each live run's speed against the attacker's pace. Read-only: changing a policy or a test is an operator action. |
+| `aisoc_agentic_actor_timeline` | One AI attack agent's actions and our responses (containment, blocks, edge rules, decoy touches) on one clock, with how fast it was contained and how far it got first. |
+| `aisoc_agentic_verdict` | Is this an AI agent? For one actor or the source of one alert: the answer, its confidence, the evidence for and against, and what would change it. |
+| `aisoc_agentic_portfolio_clusters` | For an MSSP operator: one AI attack agent across the customers you manage, in the order it reached them, and the customers it has not reached yet. |
+| `aisoc_agentic_briefing` | Executive briefing on AI attack agents for a period: attacked, contained and how fast, what an agent would reach first, our own AI tools, and the decisions the facts support. |
+| `aisoc_agentic_maturity` | Readiness against AI attack agents, measured across seven dimensions, each with its evidence and next step. |
+| `aisoc_agentic_exposure` | Internet-facing assets ranked by what an AI attack agent gets from reaching them, every point with its reason, what the missing-login sweep last saw, and the latest attacker's-eye snapshot. |
+| `aisoc_shadow_apis` | API endpoints the event lake saw traffic on that the API inventory does not declare, with requests from AI agents, refusals and sensitive paths. Says not measured when it cannot read. |
+| `aisoc_exposed_secrets` | A GitHub organisation's open secret-scanning alerts, the ones an agent can reach first, and the verb that takes each away. Secrets are never sent. |
+| `aisoc_agentic_framework_coverage` | Each agent framework's documented ATT&CK techniques: covered, parent only, or gap. |
+| `aisoc_promote_agentic_actor_indicators` | Writes, so a human approves each call first. Records the addresses one actor attacked from as indicators tagged `agentic-offensive-framework`, needs `threat_intel:write`. Additive and audited; blocks nothing. |
+| `aisoc_mcp_gateway_policies` | The MCP gateway's per-agent tool allow-lists. |
+| `aisoc_agent_delegations` | Outside A2A agents and the tasks AiSOC delegated to them. |
 | `aisoc_list_investigations` | Page through agent investigation runs. |
 | `aisoc_get_investigation` | Run summary (status, duration, agents involved, cost). |
+| `aisoc_training_scores` | Training-mode scenarios, and attempts with their scores. |
 | `aisoc_get_triage_verdict` | What the agent decided about one alert: verdict, recommended actions, confidence with its rationale, and the analyst disposition. Says so explicitly when nothing has triaged the alert yet, because an absent verdict is not a benign one. |
 | `aisoc_list_replay_reports` | Replay evaluations: runs that graded AiSOC triage against this tenant's own analysts' past decisions. |
 | `aisoc_get_replay_report` | One replay report, served as stored rather than re-rendered. A withheld headline stays withheld. |
 | `aisoc_list_actions` | Response actions this deployment can perform, and the vendor behind each. Listing one neither performs nor schedules it. |
+| `aisoc_cloud_containment_matrix` | The verb for each cloud response outcome on AWS, Azure and GCP, whether it is available here, and its approval and reversal. |
 | `aisoc_lake_schema` | Discover allowlisted tables and column names in the warm tier â€” call this *before* `aisoc_lake_query` so the agent doesn't guess column names. |
 | `aisoc_lake_query` | Run a read-only SELECT against the warm tier (lake). Per-tenant RLS, row caps, and the `lake:query` permission are enforced server-side. |
-| **`aisoc_run_investigation`** | Kick off the agent on a case and stream events back. The one tool here that is not read-only. |
+| **`aisoc_run_investigation`** | Kick off the agent on a case and stream events back. One of the two tools here that are not read-only. |
 | **`aisoc_preview_action`** | Preview a response action: blast radius, reversibility, verification probe, approval tier. **Dry run only**, see below. |
 | **`aisoc_replay_decision`** | Walk the agent ledger step-by-step (recon, forensic, responder, reporter). |
 | **`aisoc_explain_step`** | Why-did-the-agent-do-this for a single step: prompt, response, tool I/O. |
@@ -150,7 +190,7 @@ graph LR
 
 Every tool carries MCP behaviour annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`). A client that takes annotations seriously cannot tell "read-only" from "nobody said", and the safe reading of silence is "not read-only", so publishing them is what lets such a client decide for itself instead of making an operator vouch for each tool by name.
 
-**Seventeen of the eighteen are read-only.** The exception is `aisoc_run_investigation`, which starts an agent run: it writes ledger rows, spends model budget and can reach whatever the tenant has configured. It is annotated as such rather than quietly marked read-only, because that is the direction of dishonesty a client cannot detect. No tool is annotated destructive, because none is.
+**All but two are read-only.** The exceptions are `aisoc_run_investigation`, which starts an agent run: it writes ledger rows, spends model budget and can reach whatever the tenant has configured; and `aisoc_promote_agentic_actor_indicators`, which adds indicator rows and an audit entry. Each is annotated as such rather than quietly marked read-only, because that is the direction of dishonesty a client cannot detect. No tool is annotated destructive, because none is.
 
 ### Actions are previewed, never performed
 

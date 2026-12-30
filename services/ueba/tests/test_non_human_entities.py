@@ -96,3 +96,142 @@ def test_a_real_deviation_is_still_scored():
     score = compute_z_score(stats, "hour_of_day", 17.0)
     assert score is not None
     assert score > 3.0
+
+
+# ── AI runtime events build ai_agent baselines ────────────────────────────
+#
+# The entity type was accepted, and nothing produced it: an AI runtime event
+# from the SDK carries the agent at `actor.process.name`, which no identity
+# field matched, so it was dropped as "no entity", and one from the OTLP span
+# path was keyed on its host. Either way no agent ever got a baseline.
+
+
+def _sdk_envelope() -> dict:
+    """The OCSF document ingest builds from an SDK event with ai-runtime.yaml."""
+    return {
+        "tenant_id": "00000000-0000-0000-0000-0000000000a1",
+        "ocsf_event": {
+            "class_uid": 6003,
+            "time": "2026-12-21T03:14:00Z",
+            "severity_id": 1,
+            "actor": {"process": {"name": "billing-agent"}, "user": {"name": "alice@example.com"}},
+            "activity_name": "read_file",
+            "status_detail": "error",
+            "duration": 250,
+            "finding": {"evidence": {"prompt_tokens": 812, "completion_tokens": 64}},
+            "src_endpoint": {"hostname": "agent-host-7"},
+            "metadata": {"product": {"name": "AI Runtime", "vendor_name": "AiSOC"}},
+            "source_type": "ai-runtime",
+        },
+    }
+
+
+def _otlp_envelope() -> dict:
+    """The same activity from the OTLP GenAI span path, raw_data carried as a string."""
+    import json
+
+    raw = {
+        "agent_id": "billing-agent",
+        "tool_name": "read_file",
+        "hostname": "agent-host-7",
+        "on_behalf_of": "alice@example.com",
+        "prompt_tokens": 812,
+        "completion_tokens": 64,
+        "latency_ms": 250,
+        "outcome": "ok",
+        "timestamp": "2026-12-21T03:14:00Z",
+    }
+    return {
+        "tenant_id": "00000000-0000-0000-0000-0000000000a1",
+        "ocsf_event": {"class_uid": 6003, "severity_id": 1, "raw_data": json.dumps(raw)},
+    }
+
+
+@pytest.mark.parametrize("envelope", [_sdk_envelope, _otlp_envelope], ids=["sdk", "otlp"])
+def test_ai_runtime_activity_is_scored_against_the_agent(envelope):
+    from app.services.feature_extraction import extract
+
+    event = extract(envelope())
+    assert event is not None
+    assert (event.entity_type, event.entity_id) == ("ai_agent", "billing-agent")
+    assert event.features["prompt_tokens"] == 812.0
+    assert event.features["completion_tokens"] == 64.0
+    assert "hour_of_day" in event.features
+
+
+def test_the_sdk_shape_reads_its_failure_outcome():
+    from app.services.feature_extraction import extract
+
+    event = extract(_sdk_envelope())
+    assert event is not None and event.features["is_failure"] == 1.0
+
+
+def test_an_ordinary_process_event_is_not_mistaken_for_an_agent():
+    from app.services.feature_extraction import extract
+
+    envelope = {
+        "tenant_id": "00000000-0000-0000-0000-0000000000a1",
+        "ocsf_event": {
+            "class_uid": 1007,
+            "time": "2026-12-21T03:14:00Z",
+            "severity_id": 2,
+            "actor": {"process": {"name": "powershell.exe"}},
+            "user": "bob",
+        },
+    }
+    event = extract(envelope)
+    assert event is not None and event.entity_type == "user"
+
+
+# ── agents acting inside SaaS and cloud audit logs ─────────────────────────
+
+
+def _saas_envelope(kind: str, *, actor_id: str = "copilot-mail-agent", outcome: str = "failure") -> dict:
+    """An audit event as ingest emits it: the vendor payload in `raw_data`, and
+    the normalized `activity` block beside it saying who acted and for whom."""
+    import json
+
+    raw = {"user": "alice@example.com", "operation": "MailItemsAccessed", "time": "2026-12-21T03:14:00Z"}
+    return {
+        "tenant_id": "00000000-0000-0000-0000-0000000000a1",
+        "ocsf_event": {
+            "class_uid": 6003,
+            "time": "2026-12-21T03:14:00Z",
+            "severity_id": 1,
+            "raw_data": json.dumps(raw),
+            "activity": {
+                "actor": {"kind": kind, "kind_source": "AppAccessContext.ClientAppId", "id": actor_id, "on_behalf_of": "alice@example.com"},
+                "action": "mail.read",
+                "outcome": outcome,
+            },
+        },
+    }
+
+
+def test_an_agent_acting_for_a_person_is_scored_as_the_agent_not_the_person():
+    """The vendor payload names the mailbox owner. Scoring this against her
+    would teach her baseline a machine's habits and give the agent none."""
+    from app.services.feature_extraction import extract
+
+    event = extract(_saas_envelope("ai_agent"))
+    assert event is not None
+    assert (event.entity_type, event.entity_id) == ("ai_agent", "copilot-mail-agent")
+    assert event.features["is_failure"] == 1.0, "the normalized outcome is read when the vendor payload has none"
+    assert event.features["hour_of_day"] == 3.0
+
+
+@pytest.mark.parametrize("kind", ["human", "unknown", ""])
+def test_a_person_or_an_unknown_actor_is_still_scored_as_the_person(kind: str):
+    from app.services.feature_extraction import extract
+
+    event = extract(_saas_envelope(kind))
+    assert event is not None
+    assert (event.entity_type, event.entity_id) == ("user", "alice@example.com")
+
+
+def test_an_agent_with_no_identity_is_not_invented_one():
+    from app.services.feature_extraction import extract
+
+    event = extract(_saas_envelope("ai_agent", actor_id=""))
+    assert event is not None
+    assert event.entity_type == "user", "with no agent id there is nothing stable to baseline; fall back"

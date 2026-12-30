@@ -79,7 +79,7 @@ CONSOLE_URL = $(shell sed -n 's/^AISOC_CONSOLE_URL=//p' .env 2>/dev/null | tail 
 CONSOLE_PORT = $(shell grep -m1 'web: 3000 was in use, published on' docker-compose.ports.yml 2>/dev/null | tr -cd '0-9 ' | tr ' ' '\n' | grep -v '^$$' | tail -n1)
 console_url = $(if $(strip $(CONSOLE_URL)),$(strip $(CONSOLE_URL)),http://localhost:$(if $(strip $(CONSOLE_PORT)),$(strip $(CONSOLE_PORT)),3000))
 
-.PHONY: help install env up up-dev up-full up-gpu up-host-llm _gpu_preflight _llm_note pull down restart status doctor smoke _anonymous_write_is_refused demo logs clean \
+.PHONY: help install env up up-dev up-full up-gpu up-host-llm up-tls up-offline _gpu_preflight _llm_note pull down restart status doctor smoke _anonymous_write_is_refused demo logs clean \
         bootstrap ingest-token api-token test test-unit test-integration test-e2e stats papers \
         papers-install demo-script replay-eval replay-eval-verify \
         upgrade llm-reload _schema_guard _wait_postgres _upgrade_backup _migrate
@@ -209,8 +209,10 @@ up-dev: env _ports _refresh
 	@echo ""
 	@$(MAKE) --no-print-directory bootstrap
 
+# The prerequisite that pulls moving tags must see the same profile as up.
+up-full: PROFILE_ARG := --profile full
 up-full: env _ports _refresh _schema_guard
-	AISOC_LAKE_WRITER_ENABLED=true AISOC_GRAPH_ENABLED=true $(COMPOSE) --profile full up -d
+	AISOC_BUILD_VERSION=$$(cat VERSION 2>/dev/null) AISOC_LAKE_WRITER_ENABLED=true AISOC_GRAPH_ENABLED=true $(COMPOSE) $(PROFILE_ARG) up -d $(UP_FLAGS)
 	@$(MAKE) --no-print-directory _wait PROFILE=full
 	@echo ""
 	@echo "  Console:  $(console_url)"
@@ -254,6 +256,37 @@ up-gpu: env _gpu_preflight _ports _refresh _schema_guard
 
 _gpu_preflight:
 	@python3 scripts/check_gpu_runtime.py
+
+# The network-enforced offline profile, from a bundle loaded with
+# `python3 scripts/offline_bundle.py load <bundle>`. No pull, no model download:
+# apps/docs/docs/operations/air-gapped.md.
+#
+# COMPOSE is set for the target and so for its prerequisites: the schema guard
+# must start Postgres under the overlay too, or it would create the stack
+# network without `internal: true` before the overlay is ever applied.
+up-offline: COMPOSE = docker compose -f docker-compose.yml $(shell test -f docker-compose.ports.yml && printf -- '-f docker-compose.ports.yml') -f infra/compose/docker-compose.offline.yml
+up-offline: env _ports _schema_guard
+	$(COMPOSE) up -d
+	@$(MAKE) --no-print-directory _wait COMPOSE="$(COMPOSE)"
+	@echo ""
+	@echo "  Console:  $(console_url)"
+	@echo "  API:      http://localhost:8000"
+	@echo "  Egress:   only through egress-gate, to AISOC_OFFLINE_ROUTES"
+	@echo ""
+
+# Every Postgres, Redis and Kafka connection over TLS with certificates from a
+# private CA, and the datastores refusing plaintext:
+# apps/docs/docs/operations/encrypted-transport.md. COMPOSE is set for the
+# target and its prerequisites, so the schema guard starts Postgres with TLS too.
+up-tls: COMPOSE = docker compose -f docker-compose.yml $(shell test -f docker-compose.ports.yml && printf -- '-f docker-compose.ports.yml') -f infra/compose/docker-compose.tls.yml
+up-tls: env _ports _refresh _schema_guard
+	$(COMPOSE) up -d
+	@$(MAKE) --no-print-directory _wait COMPOSE="$(COMPOSE)"
+	@echo ""
+	@echo "  Console:  $(console_url)"
+	@echo "  API:      http://localhost:8000"
+	@echo "  Datastores: TLS only, certificates from pki-init"
+	@echo ""
 
 # Uses an Ollama already listening on the host. The bundled one is not started
 # at all, so there is no second copy and no port conflict to resolve.
@@ -457,10 +490,8 @@ _wait_postgres:
 #
 # Two preflight invocations, with different jobs. The first checks the
 # credential key before any work happens, so a deployment that cannot survive
-# a restore is stopped at the start. The second runs after the dump and
-# includes the backup arm, so it is verifying that the dump actually produced
-# something rather than repeating the first check — a pg_dump that writes an
-# empty file exits 0.
+# a restore is stopped at the start. After the dump succeeds, the second
+# also checks that a recent backup is present.
 upgrade:
 	@echo "==> Preflight"
 	@$(PYTHON) scripts/preflight_upgrade.py --skip-backup-check
@@ -503,21 +534,21 @@ llm-reload:
 # for all six stores. Keeping them separate means an operator with no S3
 # bucket still gets the protection that matters for the operation they are
 # about to perform.
+#
+# Let pg_dump compress the SQL itself. Piping to gzip hides a failed dump
+# under /bin/sh, and even an empty input produces a gzip header.
 _upgrade_backup:
 	@mkdir -p backups
 	@$(COMPOSE) up -d postgres >/dev/null 2>&1 || true
 	@$(MAKE) --no-print-directory _wait_postgres
-	@out="backups/pre-upgrade-$$(date -u +%Y%m%dT%H%M%SZ).sql.gz"; \
-	if $(COMPOSE) exec -T postgres pg_dump -U aisoc -d aisoc 2>backups/.pg_dump.err | gzip > "$$out"; then \
-	  if [ ! -s "$$out" ]; then \
-	    echo "pg_dump produced an empty file; refusing to call that a backup." >&2; \
-	    cat backups/.pg_dump.err >&2; rm -f "$$out"; exit 1; \
-	  fi; \
-	  rm -f backups/.pg_dump.err; \
-	  echo "  Wrote $$out ($$(du -h "$$out" | cut -f1))"; \
-	else \
-	  echo "pg_dump failed:" >&2; cat backups/.pg_dump.err >&2; rm -f "$$out"; exit 1; \
-	fi
+	@set -e; \
+	out="backups/pre-upgrade-$$(date -u +%Y%m%dT%H%M%SZ).sql.gz"; \
+	tmp=$$(mktemp "$$out.XXXXXX"); \
+	trap 'rm -f "$$tmp"' EXIT; \
+	$(COMPOSE) exec -T postgres pg_dump -U aisoc -d aisoc --compress=6 > "$$tmp"; \
+	gzip -t < "$$tmp"; \
+	mv "$$tmp" "$$out"; \
+	echo "  Wrote $$out ($$(du -h "$$out" | cut -f1))"
 
 # A successful runner only proves that the files it found were applied.
 # An image published before this checkout's newest SQL can find no pending
@@ -640,6 +671,11 @@ ingest-token:
 api-token:
 	@$(COMPOSE) run --rm -T api python -m app.scripts.mint_api_token $(ARGS)
 
+# Use the published port of this deployment. The canonical port may belong
+# to another service. Compose reports host:port or [IPv6]:port.
+smoke_origin = binding=$$($(COMPOSE) $(PROFILE_ARG) port $(1) $(2) 2>/dev/null) && \
+  printf '%s\n' "$$binding" | awk -F: 'NF > 1 && $$NF ~ /^[0-9]+$$/ && $$NF > 0 && $$NF <= 65535 {print "http://localhost:" $$NF; exit}'
+
 # The golden pipeline. One real event, through the real spine, observed from
 # outside. This is the only claim of "it works" the project makes.
 #
@@ -647,7 +683,13 @@ api-token:
 # takes a credential that carries its own tenant rather than a header
 # naming one. Minting here keeps `make smoke` a single command.
 smoke: _anonymous_write_is_refused
-	@token="$$($(COMPOSE) run --rm -T api python -m app.scripts.mint_ingest_token --quiet)" || { \
+	@api_url="$${AISOC_API_URL:-$$($(call smoke_origin,api,8000))}"; \
+	ingest_url="$${AISOC_INGEST_URL:-$$($(call smoke_origin,ingest-worker,8080))}"; \
+	if [ -z "$$api_url" ] || [ -z "$$ingest_url" ]; then \
+	  echo "Could not resolve the published API and ingest ports. Try 'make doctor'."; \
+	  exit 1; \
+	fi; \
+	token="$$($(COMPOSE) run --rm -T api python -m app.scripts.mint_ingest_token --quiet)" || { \
 	  echo "Could not mint an ingest token — is the stack up? Try 'make doctor'."; \
 	  exit 1; \
 	}; \
@@ -655,6 +697,7 @@ smoke: _anonymous_write_is_refused
 	  echo "Could not mint an API token — has 'make bootstrap' run? Try 'make doctor'."; \
 	  exit 1; \
 	}; \
+	AISOC_API_URL="$$api_url" AISOC_INGEST_URL="$$ingest_url" \
 	AISOC_INGEST_TOKEN="$$token" AISOC_API_TOKEN="$$api" $(PYTHON) tests/e2e/golden_pipeline/run_golden_pipeline.py
 
 # Both surfaces, because they are different doors and only one of them was
@@ -677,7 +720,9 @@ _anonymous_write_is_refused:
 	@# neither branch and fell through to FAIL — reporting an unreachable
 	@# port as "an uncredentialed caller was served", which is the most
 	@# alarming thing this script can say and was not true.
-	@for target in "http://localhost:8000/api/v1/cases" "$(console_url)/api/v1/cases"; do \
+	@local_api="$$($(call smoke_origin,api,8000))"; \
+	[ -n "$$local_api" ] || echo "  SKIP  no published API port"; \
+	for target in $${local_api:+"$$local_api/api/v1/cases"} "$(console_url)/api/v1/cases"; do \
 	  code=$$(curl -s -o /dev/null -w '%{http_code}' -X POST "$$target" \
 	    -H 'Content-Type: application/json' -d '{"title":"anonymous write probe"}' \
 	    --max-time 10 2>/dev/null); \

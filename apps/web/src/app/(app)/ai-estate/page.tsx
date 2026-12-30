@@ -1,5 +1,7 @@
 import { AiChatCompliancePanel } from "@/components/ai-estate/AiChatCompliancePanel";
 import AiEstateView from "@/components/ai-estate/AiEstateView";
+import { AisocAgentsPanel } from "@/components/ai-estate/AisocAgentsPanel";
+import { McpGatewayPoliciesPanel } from "@/components/ai-estate/McpGatewayPoliciesPanel";
 
 export const metadata = {
   title: "AI estate",
@@ -11,6 +13,8 @@ export default function AiEstatePage() {
     <div className="space-y-6">
       <AiEstateView />
       <AiChatCompliancePanel />
+      <AisocAgentsPanel />
+      <McpGatewayPoliciesPanel />
     </div>
   );
 }

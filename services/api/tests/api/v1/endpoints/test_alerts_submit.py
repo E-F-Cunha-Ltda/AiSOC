@@ -32,6 +32,7 @@ Author: Beenu Arora <beenu@cyble.com>
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -48,6 +49,7 @@ from app.api.v1.endpoints.alerts import (
     _synthesise_alert_from_events,
     submit_alert,
 )
+from app.services.alert_triage_queue import TRIAGE_REQUESTED_BY
 from fastapi import HTTPException
 
 # ─── helpers ────────────────────────────────────────────────────────────────
@@ -126,6 +128,7 @@ def _mock_db_session() -> MagicMock:
     session.add = MagicMock(side_effect=_add)
     session.flush = AsyncMock(side_effect=_flush)
     session.refresh = AsyncMock(return_value=None)
+    session.execute = AsyncMock(return_value=None)
     # Stash for tests that want to inspect what got persisted.
     session._added = added  # type: ignore[attr-defined]
     return session
@@ -537,6 +540,56 @@ class TestSubmitAlertEndpoint:
         session.add.assert_called_once()
         session.flush.assert_awaited_once()
         session.refresh.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_auto_triage_queues_the_created_alert_without_fusion(self) -> None:
+        """Opt-in triage records a durable fused envelope for the existing worker."""
+        tenant = uuid.uuid4()
+        user = _user(tenant)
+        session = _mock_db_session()
+
+        await submit_alert(
+            AlertSubmitRequest(
+                events=[_okta_event(severity="LOW")],
+                connector_type="sentinela-url-monitor",
+                tags=["sentinela-url"],
+                auto_triage=True,
+            ),
+            user,
+            session,
+        )
+
+        session.execute.assert_awaited_once()
+        _statement, params = session.execute.await_args.args
+        alert = session._added[0]
+        assert params["tenant_id"] == str(tenant)
+        assert params["alert_id"] == str(alert.id)
+        assert params["topic"] == "aisoc.alerts.fused"
+        assert params["dedupe_key"] == str(alert.id)
+
+        envelope = json.loads(params["payload"])
+        assert envelope["id"] == str(alert.id)
+        assert envelope["alert_row_id"] == str(alert.id)
+        assert envelope["triage_requested_by"] == TRIAGE_REQUESTED_BY
+        assert envelope["triage_only"] is True
+        assert envelope["fusion_decision"] == "new_alert"
+        assert envelope["alert"]["title"] == alert.title
+        assert envelope["alert"]["severity"] == alert.severity
+        assert envelope["alert"]["connector_type"] == "sentinela-url-monitor"
+        assert envelope["alert"]["tags"] == alert.tags
+        assert envelope["alert"]["raw_event"] == alert.raw_event
+
+    @pytest.mark.asyncio
+    async def test_auto_triage_is_opt_in(self) -> None:
+        session = _mock_db_session()
+
+        await submit_alert(
+            AlertSubmitRequest(events=[_okta_event()], connector_type="okta_system_log"),
+            _user(),
+            session,
+        )
+
+        session.execute.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_empty_events_returns_400(self) -> None:

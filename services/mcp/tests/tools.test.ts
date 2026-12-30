@@ -47,6 +47,65 @@ const EXPECTED_TOOLS = [
   "aisoc_preview_action",
   // What a purple-team drill should exercise first.
   "aisoc_drill_targets",
+  // The dated scale report.
+  "aisoc_scale_report",
+  // Who outside the tenant can see a case.
+  "aisoc_case_shares",
+  // Forensic collection, read side only.
+  "aisoc_forensic_collection_plan",
+  "aisoc_list_forensic_collections",
+  "aisoc_read_forensic_collection",
+  // AiSOC's own agents, watched by the AI runtime rules.
+  "aisoc_aisoc_agents_observed",
+  // Rules on disk versus rules the engine runs.
+  "aisoc_executable_gap",
+  "aisoc_ai_threat_coverage",
+  "aisoc_cloud_containment_matrix",
+
+  // A custom rule's fixtures and whether its body passes them.
+  "aisoc_get_rule_fixtures",
+  // Coverage gaps ranked by the groups that target this tenant.
+  "aisoc_threat_informed_gaps",
+  // A rule's tenant exceptions, and the duties triage checks findings
+  // against, with what triage would record for one stored alert.
+  "aisoc_list_rule_exceptions",
+  "aisoc_list_expected_activity",
+  "aisoc_preview_expected_activity",
+  "aisoc_list_agentic_actors",
+  "aisoc_agentic_actor_alerts",
+  "aisoc_agentic_actor_timeline",
+  "aisoc_agentic_verdict",
+  "aisoc_agentic_portfolio_clusters",
+  "aisoc_agentic_briefing",
+  "aisoc_agentic_maturity",
+  "aisoc_list_agentic_behaviours",
+  "aisoc_agentic_framework_coverage",
+  "aisoc_agentic_decoys",
+  "aisoc_agentic_containment",
+  "aisoc_agentic_exposure",
+  "aisoc_shadow_apis",
+  "aisoc_exposed_secrets",
+  "aisoc_promote_agentic_actor_indicators",
+  // Hosts that send telemetry, their collectors, and expected sources.
+  "aisoc_host_inventory",
+  // The MCP gateway's per-agent allow-lists.
+  "aisoc_mcp_gateway_policies",
+  // Training mode scenarios and scores.
+  "aisoc_training_scores",
+  // What threat intelligence led to.
+  "aisoc_intel_actions",
+  // Findings delivered into the tenant's Security Lake.
+  "aisoc_security_lake_deliveries",
+  // Per-tenant data residency.
+  "aisoc_residency_posture",
+  // Rule precision here and across deployments.
+  "aisoc_rule_precision",
+  // SIEMs and data lakes searched in place.
+  "aisoc_federated_search",
+  // The archive as an Iceberg table.
+  "aisoc_archive_iceberg",
+  // Outside A2A agents and the work delegated to them.
+  "aisoc_agent_delegations",
 ] as const;
 
 describe("tool registry", () => {

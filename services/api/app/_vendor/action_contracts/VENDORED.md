@@ -1,6 +1,6 @@
 # Vendored: action contracts
 
-This directory is an **automatically maintained mirror** of three modules from
+This directory is an **automatically maintained mirror** of four modules from
 `services/actions/app/live_actions/`. Do not hand-edit the `.py` files here.
 
 ## Why it exists
@@ -42,3 +42,13 @@ of the source modules. CI runs the same script in `--check` mode in
 
 `services/api/app/services/autonomy_effective.py`, behind
 `GET /api/v1/autonomy-policy`.
+
+## Vendored from outside `live_actions/`
+
+`velociraptor_artifacts.py` comes from
+`services/actions/app/clients/velociraptor_artifacts.py`: the allow-list of
+artifacts `capture_forensics` may schedule on Velociraptor, and the plan built
+from an investigation's stages. The actions service enforces it at execution;
+the API uses the same copy to refuse an off-list artifact when a collection is
+requested and to show the approver what will be collected, behind
+`/api/v1/cases/{case_id}/forensics`.

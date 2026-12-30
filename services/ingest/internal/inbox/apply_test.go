@@ -146,6 +146,32 @@ func TestApply_BasicMapping(t *testing.T) {
 	}
 }
 
+func TestApply_HECMessage(t *testing.T) {
+	registry := NewRegistry()
+	if err := registry.LoadEmbedded(); err != nil {
+		t.Fatal(err)
+	}
+	tmpl, err := registry.Get("splunk-hec")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The HEC endpoint accepts both event shapes in the same NDJSON batch.
+	body := []byte(`{"event":"backup failed","host":"db-1"}
+{"event":{"message":"backup finished"},"host":"db-2"}
+{"event":{"title":"backup queued"},"host":"db-3"}`)
+	events, err := decodeJSONEvents(body)
+	if err != nil || len(events) != 3 {
+		t.Fatalf("decode HEC batch: got %d events, err=%v", len(events), err)
+	}
+	for i, want := range []any{"backup failed", "backup finished", nil} {
+		out := tmpl.Apply(events[i], "tenant", "inbox:splunk-hec", "2026-05-08T12:30:00Z")
+		if got := out["message"]; got != want {
+			t.Errorf("event %d message = %v, want %v", i, got, want)
+		}
+	}
+}
+
 func TestApply_UnknownSeverityFallsThroughAsZero(t *testing.T) {
 	// Vendor sends a severity word we don't have in SeverityMap. We must
 	// surface severity_id=0 ("Unknown") and keep the raw string in
@@ -495,5 +521,29 @@ func TestCanonicalSeverity_CoversAllOCSFLevels(t *testing.T) {
 		if got := canonicalSeverity(id); got != w {
 			t.Errorf("canonicalSeverity(%d) = %q, want %q", id, got, w)
 		}
+	}
+}
+
+func TestApply_GenericJSONFilesAForwardedEventUnderItsMachine(t *testing.T) {
+	// A Windows event relayed by a Fluent Bit collector names the machine as
+	// Computer and the collector as hostname. The machine must reach the
+	// device, which the lake reads first, or every forwarded event is filed
+	// under the collector.
+	registry := NewRegistry()
+	if err := registry.LoadEmbedded(); err != nil {
+		t.Fatalf("LoadEmbedded: %v", err)
+	}
+	tmpl, err := registry.Get("generic-json")
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	out := tmpl.Apply(map[string]any{"Computer": "WS-01", "hostname": "fluentbit-site-a", "message": "4624"}, "t", "inbox:generic-json", "2026-12-28T10:00:00Z")
+	device, _ := out["device"].(map[string]any)
+	if device["hostname"] != "WS-01" {
+		t.Errorf("device.hostname = %v; want the machine named by Computer", device["hostname"])
+	}
+	src, _ := out["src_endpoint"].(map[string]any)
+	if src["hostname"] != "fluentbit-site-a" {
+		t.Errorf("src_endpoint.hostname = %v", src["hostname"])
 	}
 }

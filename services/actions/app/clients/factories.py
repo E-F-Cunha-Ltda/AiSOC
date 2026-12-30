@@ -31,6 +31,7 @@ from app.clients.aws_iam_client import AWSIAMClient
 from app.clients.aws_runtime_credentials import default_provider as default_runtime_provider
 from app.clients.aws_runtime_credentials import runtime_credentials_enabled
 from app.clients.aws_security_groups import AWSSecurityGroupsClient
+from app.clients.azure_arm_client import AzureARMClient
 from app.clients.azure_entra_client import AzureEntraClient
 from app.clients.cloudflare_client import CloudflareClient
 from app.clients.cortex_xdr_client import CortexXdrClient
@@ -38,6 +39,7 @@ from app.clients.crowdstrike_rtr import CrowdStrikeRTRClient
 from app.clients.defender_client import DefenderClient
 from app.clients.extrahop_client import ExtraHopClient
 from app.clients.fortigate_client import FortiGateClient
+from app.clients.gcp_compute_client import GCPComputeClient
 from app.clients.gcp_iam_client import GCPIAMClient
 from app.clients.github_client import GitHubClient
 from app.clients.gmail_client import GmailClient
@@ -51,6 +53,7 @@ from app.clients.sentinelone_client import SentinelOneClient
 from app.clients.slack_admin_client import SlackAdminClient
 from app.clients.snowflake_client import SnowflakeClient
 from app.clients.swg_clients import NetskopeClient, ZscalerClient
+from app.clients.velociraptor_client import VelociraptorClient
 
 
 def _aws_client(params: dict) -> AWSSecurityGroupsClient | None:
@@ -185,6 +188,22 @@ def _mde_client(params: dict) -> DefenderClient | None:
     if not (tenant_id and client_id and client_secret):
         return None
     return DefenderClient(tenant_id=tenant_id, client_id=client_id, client_secret=client_secret)
+
+
+#: Executor parameter keys for the four api_client config fields.
+VELOCIRAPTOR_PARAM_KEYS = {
+    "api_connection_string": "velociraptor_api_connection_string",
+    "ca_certificate": "velociraptor_ca_certificate",
+    "client_cert": "velociraptor_client_cert",
+    "client_private_key": "velociraptor_client_private_key",
+}
+
+
+def _velociraptor_client(params: dict) -> VelociraptorClient | None:
+    config = {field: str(params.get(key) or "") for field, key in VELOCIRAPTOR_PARAM_KEYS.items()}
+    if not all(config.values()):
+        return None
+    return VelociraptorClient(config, org_id=str(params.get("velociraptor_org_id") or ""))
 
 
 def _okta_client(params: dict) -> OktaClient | None:
@@ -327,6 +346,31 @@ def _gcp_iam_client(params: dict) -> GCPIAMClient | None:
         return None
 
 
+GCP_COMPUTE_CLIENT_PARAM_KEYS = ("gcp_service_account_key",)
+
+
+def _gcp_compute_client(params: dict) -> GCPComputeClient | None:
+    key = params.get("gcp_service_account_key")
+    if not key:
+        return None
+    try:
+        return GCPComputeClient(service_account_key=key)
+    except ValueError:
+        return None
+
+
+AZURE_ARM_CLIENT_PARAM_KEYS = ("azure_tenant_id", "azure_client_id", "azure_client_secret")
+
+
+def _azure_arm_client(params: dict) -> AzureARMClient | None:
+    tenant_id = params.get("azure_tenant_id")
+    client_id = params.get("azure_client_id")
+    client_secret = params.get("azure_client_secret")
+    if not (tenant_id and client_id and client_secret):
+        return None
+    return AzureARMClient(tenant_id=tenant_id, client_id=client_id, client_secret=client_secret)
+
+
 GITHUB_CLIENT_PARAM_KEYS = ("github_token",)
 
 
@@ -418,6 +462,8 @@ __all__ = [
     "AI_GATEWAY_CLIENT_PARAM_KEYS",
     "ANTHROPIC_ADMIN_CLIENT_PARAM_KEYS",
     "AWS_IAM_CLIENT_PARAM_KEYS",
+    "AZURE_ARM_CLIENT_PARAM_KEYS",
+    "GCP_COMPUTE_CLIENT_PARAM_KEYS",
     "GCP_IAM_CLIENT_PARAM_KEYS",
     "OPENAI_ADMIN_CLIENT_PARAM_KEYS",
     "GITHUB_CLIENT_PARAM_KEYS",
@@ -426,11 +472,14 @@ __all__ = [
     "SALESFORCE_CLIENT_PARAM_KEYS",
     "SLACK_ADMIN_CLIENT_PARAM_KEYS",
     "SNOWFLAKE_CLIENT_PARAM_KEYS",
+    "VELOCIRAPTOR_PARAM_KEYS",
     "ZSCALER_CLIENT_PARAM_KEYS",
     "_ai_gateway_client",
     "_anthropic_admin_client",
     "_aws_client",
     "_aws_iam_client",
+    "_azure_arm_client",
+    "_gcp_compute_client",
     "_gcp_iam_client",
     "_github_client",
     "_netskope_client",
@@ -439,6 +488,7 @@ __all__ = [
     "_salesforce_client",
     "_slack_admin_client",
     "_snowflake_client",
+    "_velociraptor_client",
     "_zscaler_client",
     "_cloudflare_client",
     "_cloudtrail_client",

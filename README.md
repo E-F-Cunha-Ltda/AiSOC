@@ -6,7 +6,7 @@
 
 **An open-source, self-hostable AI Security Operations Center.** It ingests your security telemetry, detects and correlates threats, investigates them with AI agents whose reasoning is fully auditable, and proposes responses a human approves.
 
-[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-22c55e.svg?style=flat-square)](LICENSE) [![Version](https://img.shields.io/badge/version-24.5.0-f59e0b?style=flat-square)](CHANGELOG.md) [![CI](https://img.shields.io/github/actions/workflow/status/beenuar/AiSOC/ci.yml?branch=main&label=CI&style=flat-square)](https://github.com/beenuar/AiSOC/actions/workflows/ci.yml)
+[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-22c55e.svg?style=flat-square)](LICENSE) [![Version](https://img.shields.io/badge/version-25.1.0-f59e0b?style=flat-square)](CHANGELOG.md) [![CI](https://img.shields.io/github/actions/workflow/status/beenuar/AiSOC/ci.yml?branch=main&label=CI&style=flat-square)](https://github.com/beenuar/AiSOC/actions/workflows/ci.yml)
 [![CodeQL](https://img.shields.io/github/actions/workflow/status/beenuar/AiSOC/codeql.yml?branch=main&label=CodeQL&style=flat-square)](https://github.com/beenuar/AiSOC/actions/workflows/codeql.yml) [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/beenuar/AiSOC/badge)](https://securityscorecards.dev/viewer/?uri=github.com/beenuar/AiSOC) [![Technical Guide](https://img.shields.io/badge/Technical%20Guide-28%20page%20PDF-dc2626?style=flat-square)](https://raw.githubusercontent.com/beenuar/AiSOC/main/apps/web/public/papers/aisoc-technical-guide.pdf)
 
 **[Technical Guide (PDF)](https://raw.githubusercontent.com/beenuar/AiSOC/main/apps/web/public/papers/aisoc-technical-guide.pdf)** · [Docs](https://beenuar.github.io/AiSOC/) · [Architecture](docs/architecture/README.md) · [What actually works](docs/audit/REPOSITORY_REALITY.md) · [Discussions](https://github.com/beenuar/AiSOC/discussions)
@@ -17,7 +17,7 @@
 
 ## What AiSOC does
 
-Telemetry arrives from your security tools. AiSOC normalizes it, runs the 3368 executable rules of its 7409-rule library, groups
+Telemetry arrives from your security tools. AiSOC normalizes it, runs the 3525 executable rules of its 7409-rule library, groups
 what fires into incidents, investigates each one with an AI agent whose every prompt and tool call is recorded, and proposes an
 action. New threat intelligence re-sweeps the history you already collected, and a human approves before anything reaches a
 vendor.
@@ -57,8 +57,8 @@ The [Technical Guide](https://raw.githubusercontent.com/beenuar/AiSOC/main/apps/
 
 Needs Docker Compose v2 with **8 GB memory and 20 GB free disk in the Docker VM**, plus `python3` (3.9+) and `bash`; `make doctor` checks all of it and [Installation](https://beenuar.github.io/AiSOC/docs/installation#requirements) says what each number was measured against. The first run downloads a ~2 GB model into a volume only `make clean` clears.
 
-`make up` also creates `.env` and generates the **sixteen** secrets in it — the credential vault, the session signing key, five
-service-to-service credentials and four datastore passwords — then creates an administrator and prints its password, generated
+`make up` also creates `.env` and generates the **eighteen** secrets in it — the credential vault, the session signing key, five
+service-to-service credentials, the agents worker's and the actions service's own API credentials and four datastore passwords — then creates an administrator and prints its password, generated
 on your machine, shown once and stored nowhere. Lost it? `make bootstrap ARGS=--reset-password` mints another.
 
 **A port already in use does not stop the install.** AiSOC publishes on a free one, names what held the
@@ -93,7 +93,7 @@ curl -X POST http://localhost:8081/v1/ingest/batch \
        "title":"Encoded PowerShell from Office","host":"WIN-FIN-01"}]}'
 ```
 
-Or pull, by configuring one of **98 click-and-connect data connectors** in **Settings → Connectors** — Splunk, Sentinel,
+Or pull, by configuring one of **103 click-and-connect data connectors** in **Settings → Connectors** — Splunk, Sentinel,
 Elastic, CrowdStrike, Okta, AWS and Kubernetes audit among those with vendor-specific normalization and setup docs
 ([coverage](https://beenuar.github.io/AiSOC/docs/connectors/api-coverage)). Without a vendor profile a connector still ingests
 through a generic mapping resolving host, user and source IP.
@@ -115,7 +115,7 @@ rather than approximating** what it cannot carry, because an almost-right rule i
 ## How it works
 
 Ingest normalizes to a common shape and stamps an **activity projection** on every event — actor, action, resource, location, outcome, with `actor.kind` read from each vendor's own documented field rather than inferred — then Kafka carries it.
-Then fusion runs 3368 executable detection rules, of 7409 on disk, plus 90 sliding-window rules (75 count across events; 15 match a staged chain — A then B then C by the same entity, in event-time order) and three more counters fusion declares in its own Python, applies **your tenant's own tuning** on top — the disables, floors and suppressions the console writes, so a rule you turned off actually stops firing — and decides what becomes an alert.
+Then fusion runs 3525 executable detection rules, of 7409 on disk, plus 90 sliding-window rules (75 count across events; 15 match a staged chain — A then B then C by the same entity, in event-time order) and three more counters fusion declares in its own Python, applies **your tenant's own tuning** on top — the disables, floors and suppressions the console writes, so a rule you turned off actually stops firing — and decides what becomes an alert.
 Correlation groups related alerts, an agent investigates and writes its reasoning to the Investigation Ledger, and a playbook may start from the result. Separately, new threat intelligence sweeps the lake for sightings you already collected, and a hypothesis becomes a hunt without anyone writing a query — the model fills a closed schema and every value is bound as a parameter, so it cannot express a query at all.
 
 **A playbook triggered by an alert previews before it acts.** Three switches must agree — the
@@ -149,6 +149,8 @@ eleven steps, five diagrams, every box linking to the code — and [mirrors to t
 | **core** | `make up` | 16 | ~8 GB | The full alerting pipeline: ingest → detect → correlate → alert → triage → console, plus the LLM gateway, a local model, the CISA KEV threat feed, and the connector and response services the agent's vendor tools reach |
 | **full** | `make up-full` | 22 | ~12 GB | Core plus event lake, entity graph, full-text search, enrichment |
 | **demo** | `make up && make demo` | 16 | ~8 GB | Core plus labelled synthetic data |
+| **offline** | `make up-offline` | 17 | ~8 GB | Core on a network with no route out: a verified bundle of images and models, and an egress gate that reaches only the destinations you list ([air-gapped](apps/docs/docs/operations/air-gapped.md)) |
+| **tls** | `make up-tls` | 16 | ~8 GB | Core with Postgres, Redis and Kafka on mutually authenticated TLS only, from an internal CA it issues ([encrypted transport](apps/docs/docs/operations/encrypted-transport.md)) |
 
 CORE is the smallest deployment that takes a real event and produces a real alert, and **it needs no credentials to do either.**
 
@@ -179,7 +181,7 @@ Agents triage alerts and investigate incidents. What they can and cannot do:
 - **They read** the alert, its correlated siblings, entity context, and prior verdicts for the same signature.
 - **They call typed tools** — lake queries, graph traversals, enrichment lookups. The model picks the tool and passes arguments; it never writes SQL.
 - **Everything is logged** to the Investigation Ledger — prompts, tool calls, citations, verdict, token cost — and exports as a signed bundle.
-- **Grounding is checked.** A verdict citing an indicator the evidence never contained is demoted to human review rather than auto-closed.
+- **Grounding is checked.** A verdict citing an indicator the evidence never contained is demoted to human review rather than auto-closed, and a finding that matches a recorded duty ([expected activity](apps/docs/docs/console/expected-activity.md)) is context for the model, never a reason to close it.
 - **A prompt is validated before it is sent.** Raw logs, OCSF payloads and secret-shaped values are refused, not redacted after the fact.
 - **No vendor is touched without a human**, unless a tenant has explicitly granted autonomy for that verb. Every response step is graded against its own capability contract at dispatch, so approving a playbook never authorises whatever its steps happen to contain, and an approver must hold the required permission tier and must not be the person who requested the action.
 
@@ -190,13 +192,13 @@ Agents triage alerts and investigate incidents. What they can and cannot do:
 | Capability | Status | Tested | Production ready |
 |---|---|---|---|
 | Ingest → detect → correlate → alert | Stable | E2E + unit | Yes |
-| Detection engine (3368 executable rules) of 7408 | Stable | Replay proof | Yes |
+| Detection engine (3525 executable rules) of 7408 | Stable | Replay proof | Yes |
 | Alert correlation into incidents | Stable | Unit | Yes |
 | REST API + web console | Stable | Unit + integration | Yes |
 | AI triage + Investigation Ledger | Stable | Live Postgres ledger + a PR-gated local-model agent run. No hosted provider has been exercised | Yes, copilot mode |
 | Event lake + hunting (ClickHouse) | Stable | Live ClickHouse on the shipped DDL, with a negative control | Yes, `full` profile |
 | Retro-hunts when new intel arrives | Stable | Live ClickHouse + Kafka with the flag on, with a negative control | Opt-in, `full` profile |
-| 68-hunt YAML library, compiled against tenant events in the lake | Stable | Live ClickHouse: scheduled hunts read tenant data and refuse to fall back to the fixture; all 114 field names the corpus filters on compile, via a lake column or the stored payload | Yes, `full` profile |
+| YAML hunt library (71 hunts), compiled against tenant events in the lake | Stable | Live ClickHouse: scheduled hunts read tenant data and refuse to fall back to the fixture; all 118 field names the corpus filters on compile, via a lake column or the stored payload | Yes, `full` profile |
 | SCIM 2.0 provisioning | Stable | Live Postgres through the real app: PATCH in both providers' dialects, group membership, deprovisioning proved by its consequences, with a negative control | Yes |
 | White-label branding | Stable | Live Postgres: the scheduled report and its covering email carry the organisation's brand, with two negative controls | Yes |
 | Usage metering | Stable | Live ClickHouse on the shipped DDL, with a negative control that makes an unscoped meter fail | Yes |
@@ -227,7 +229,7 @@ Secrets are generated per deployment and never committed; connector credentials 
 SAML and OIDC sign-in with per-connection tenant and group mapping, SCIM provisioning, and console
 **MFA** — TOTP with recovery codes, enforceable per tenant. Attribute conditions, time-boxed
 elevation and workload identities run inside the one permission path, where a condition can only narrow a permission and never
-grant one. ([SSO](apps/docs/docs/operations/enterprise-sso.md) · [access governance](docs/security/access-governance.md))
+grant one. The agents service calls the API on its own tenant-bound credential, and a connector credential marked `telemetry` can never take a response action. ([SSO](apps/docs/docs/operations/enterprise-sso.md) · [access governance](docs/security/access-governance.md) · [workload identities](apps/docs/docs/operations/workload-identities.md) · [credential roles](apps/docs/docs/operations/connector-credential-roles.md))
 
 **A service with no credential refuses to serve rather than serving unauthenticated.** The [changelog](CHANGELOG.md) records each fix; report via [SECURITY.md](SECURITY.md).
 

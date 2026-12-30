@@ -155,6 +155,26 @@ async def test_the_grace_period_keeps_the_relay_off_an_in_flight_retry(pool):  #
 
 
 @pytest.mark.asyncio
+async def test_an_api_submitted_alert_is_claimable_without_the_retry_grace(pool):  # noqa: ANN001
+    """A directly submitted alert has no fusion consumer retrying inline."""
+    outbox = AlertNotificationOutbox(lambda: pool)
+    tenant, alert_id = str(uuid.uuid4()), str(uuid.uuid4())
+    payload = {**_envelope(alert_id), "triage_requested_by": "alerts_submit"}
+    await outbox.record(
+        tenant_id=tenant,
+        alert_id=alert_id,
+        topic="aisoc.alerts.fused",
+        key=alert_id,
+        payload=payload,
+        error="queued by alerts/submit",
+    )
+
+    claimed = await outbox.claim(limit=10, lease_seconds=30.0, grace_seconds=300.0)
+    assert len(claimed) == 1, "the API queued this itself; there is no inline retry to protect"
+    assert claimed[0].payload == payload
+
+
+@pytest.mark.asyncio
 async def test_the_relay_drains_the_real_table(pool):  # noqa: ANN001
     """End to end over the real store: claim, publish, delete."""
     outbox = AlertNotificationOutbox(lambda: pool)

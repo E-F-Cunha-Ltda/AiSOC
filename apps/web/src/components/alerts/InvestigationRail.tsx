@@ -44,11 +44,13 @@ import {
   alertsApi,
   type Alert,
   type BusinessContextRail,
+  type ExpectedActivityRail,
   type MiniTimelineEvent,
   type RecommendedAction,
   type RelatedEntity,
 } from '@/lib/api';
 import { AttackStory } from './AttackStory';
+import { AutomatedTriageBody } from './AutomatedTriageBody';
 import { ExplainDrawer } from './ExplainDrawer';
 import { NarrativeMarkdown } from './NarrativeMarkdown';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -154,6 +156,7 @@ export function InvestigationRail({ alertId, onClose }: InvestigationRailProps) 
               <AutomatedTriageSection alert={alert} />
               <SourceAddressClassSection alert={alert} />
               <BusinessContextSection ctx={alert.businessContext ?? null} />
+              <ExpectedActivitySection ea={alert.expectedActivity ?? null} />
               <NarrativeSection narrative={alert.narrative ?? null} />
               <RelatedEntitiesSection entities={alert.relatedEntities ?? []} />
               <ResponseRunbooksSection alertId={alert.id} />
@@ -401,48 +404,10 @@ function SectionHeader({ title, count }: { title: string; count?: number }) {
  * a reason to go and look at the agents service.
  */
 function AutomatedTriageSection({ alert }: { alert: Alert }) {
-  const verdict = alert.disposition ?? null;
-  const rationale = (alert.aiSummary ?? '').trim();
-  const hasRun = Boolean(verdict || rationale || typeof alert.aiScore === 'number');
-
   return (
     <section className="px-4 py-4 border-b border-gray-800/40">
       <SectionHeader title="Automated triage" />
-      {!hasRun ? (
-        <p className="text-xs text-gray-500">
-          Not triaged yet. Every fused alert is queued for the triage agent; if this stays empty,
-          check the agents service.
-        </p>
-      ) : (
-        <div className="space-y-2">
-          <div className="flex items-center gap-2 flex-wrap">
-            {verdict && (
-              <span className="text-xs px-2 py-0.5 rounded border border-gray-700 bg-gray-800/60 text-gray-200">
-                {verdict.replace(/_/g, ' ')}
-              </span>
-            )}
-            {typeof alert.aiScore === 'number' && (
-              <span className="text-xs text-gray-400">
-                confidence {Math.round(alert.aiScore * 100)}/100
-              </span>
-            )}
-            <span className="text-xs text-gray-500">
-              groundedness{' '}
-              {typeof alert.triageGroundedness === 'number'
-                ? `${Math.round(alert.triageGroundedness * 100)}%`
-                : 'not assessed'}
-            </span>
-          </div>
-          {rationale && (
-            <p className="text-xs text-gray-300 leading-relaxed whitespace-pre-wrap">{rationale}</p>
-          )}
-          {alert.triageUngrounded && alert.triageUngrounded.length > 0 && (
-            <p className="text-xs text-amber-400">
-              Cited but not present in the evidence: {alert.triageUngrounded.join(', ')}
-            </p>
-          )}
-        </div>
-      )}
+      <AutomatedTriageBody alert={alert} />
     </section>
   );
 }
@@ -831,6 +796,87 @@ function BusinessContextSection({ ctx }: { ctx: BusinessContextRail | null }) {
             )}
           </p>
         )}
+      </div>
+    </section>
+  );
+}
+
+/** What each recorded status means, in the analyst's words (#2558). */
+const EXPECTED_ACTIVITY_STATUS: Record<string, string> = {
+  match: 'Matches a recorded duty',
+  target_out_of_scope: 'The actor has a duty, but not for this target',
+  action_out_of_scope: 'The actor has a duty, but not for this action',
+  expired: 'The only matching duty has expired',
+  actor_is_target: 'Someone else changed the identity a duty belongs to',
+  no_duty: 'No recorded duty for this actor',
+  not_configured: 'No expected activity is recorded for this tenant',
+  missing_fields: 'The event did not carry what is needed to check',
+  lookup_failed: 'Triage could not read the recorded duties',
+};
+
+const EXPECTED_ACTIVITY_FACT: Record<string, string> = {
+  source_in_expected_network: 'source is inside the duty\u2019s networks',
+  source_outside_expected_network: 'source is outside the duty\u2019s networks',
+  anonymising_network: 'source is an anonymising network',
+  risky_source_reputation: 'source has a risky reputation',
+  clean_source_reputation: 'source has a clean reputation',
+};
+
+function ExpectedActivitySection({ ea }: { ea: ExpectedActivityRail | null }) {
+  // Null means triage has not recorded an assessment (or the alert predates
+  // the feature). A tenant with nothing configured is recorded as
+  // `not_configured`; that is not worth a panel on every alert.
+  if (!ea || ea.status === 'not_configured') return null;
+  const lowered = ea.effect === 'lower_review_priority';
+  return (
+    <section className="px-4 py-4 border-t border-gray-800/60" aria-label="Expected activity">
+      <SectionHeader title="Expected activity" />
+      <div className="border border-gray-800/60 bg-gray-900/40 rounded-lg p-2.5 space-y-1.5">
+        <p className="text-sm text-gray-200">{EXPECTED_ACTIVITY_STATUS[ea.status] ?? ea.status}</p>
+        {ea.duty && (
+          <p className="text-xs text-gray-400">
+            Duty <span className="font-mono text-gray-300">{ea.duty.id}</span> (version {ea.duty.version})
+            {ea.duty.reason && <span className="text-gray-500">: {ea.duty.reason}</span>}
+          </p>
+        )}
+        {(ea.observed.actor || ea.observed.action || ea.observed.target) && (
+          <p className="text-xs text-gray-400">
+            Observed{' '}
+            <span className="font-mono text-gray-300">
+              {[ea.observed.actor, ea.observed.action, ea.observed.target].map((v) => v ?? '?').join(' \u00b7 ')}
+            </span>
+          </p>
+        )}
+        {ea.supporting.length > 0 && (
+          <ul className="text-xs text-emerald-300/90 space-y-0.5">
+            {ea.supporting.map((f) => (
+              <li key={`s-${f.fact}`}>
+                Supports: {EXPECTED_ACTIVITY_FACT[f.fact] ?? f.fact}{' '}
+                <span className="font-mono text-gray-500">({f.source})</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {ea.contradicting.length > 0 && (
+          <ul className="text-xs text-amber-300/90 space-y-0.5">
+            {ea.contradicting.map((f) => (
+              <li key={`c-${f.fact}`}>
+                Contradicts: {EXPECTED_ACTIVITY_FACT[f.fact] ?? f.fact}{' '}
+                <span className="font-mono text-gray-500">({f.source})</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {ea.missing.length > 0 && (
+          <p className="text-xs text-gray-500">
+            Not in the event: <span className="font-mono">{ea.missing.join(', ')}</span>
+          </p>
+        )}
+        <p className="text-[11px] text-gray-500">
+          {lowered
+            ? 'Corroborated and not contradicted: ranked lower in the review queue (\u00d70.8). Severity and status are unchanged, and it never closes an alert.'
+            : 'Context only: review priority, severity and status are unchanged.'}
+        </p>
       </div>
     </section>
   );

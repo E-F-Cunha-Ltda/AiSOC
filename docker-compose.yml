@@ -517,6 +517,14 @@ services:
       # variable shipped against a variable nothing ever set.
       AISOC_SERVICE_TOKEN: ${AISOC_SERVICE_TOKEN:-}
       AISOC_API_SERVICE_TOKEN: ${AISOC_API_SERVICE_TOKEN:-}
+      # The public half (prefix and SHA-256) of each service's workload
+      # credential, from scripts/ensure_env.py. The API records an identity for
+      # each at startup and never holds the secrets themselves.
+      AISOC_WORKLOAD_IDENTITIES: ${AISOC_WORKLOAD_IDENTITIES:-}
+      # `refuse` once every calling service has its own credential, which is
+      # what the installer writes. Unset keeps accepting the shared token so an
+      # upgrade never locks a running stack out of its own API.
+      AISOC_SHARED_SERVICE_TOKEN: ${AISOC_SHARED_SERVICE_TOKEN:-accept}
       AISOC_CONNECTORS_SERVICE_TOKEN: ${AISOC_CONNECTORS_SERVICE_TOKEN:-}
       # The SSRF guard runs in this process too: connector create/update and
       # webhook destinations are validated here before anything is stored or
@@ -805,6 +813,8 @@ services:
       DARKEYE_BREACHHOUSE_API_KEY: ${DARKEYE_BREACHHOUSE_API_KEY:-}
       THREATINTEL_SERVICE_URL: ${THREATINTEL_SERVICE_URL:-http://threatintel:8005}
       AISOC_SERVICE_TOKEN: ${AISOC_SERVICE_TOKEN:-}
+      # Outbound feed lookups: threatintel accepts its own token ahead of the shared one.
+      AISOC_THREATINTEL_SERVICE_TOKEN: ${AISOC_THREATINTEL_SERVICE_TOKEN:-}
       # /enrich and /enrich/bulk authenticate their callers
       # (GHSA-qf6m-hgwv-65f9): SECRET_KEY verifies console sessions, the
       # service token above authenticates fusion/agents, and the dev-bypass
@@ -912,6 +922,11 @@ services:
     ports:
       - "${AISOC_BIND_ADDR:-127.0.0.1}:8001:8084"
     environment:
+      # Manager-verification links in playbooks are built on the console
+      # origin, which forwards /api/v1/playbook-verifications to agents. Set
+      # AISOC_AGENTS_PUBLIC_URL only if agents is published on its own.
+      AISOC_CONSOLE_URL: ${AISOC_CONSOLE_URL:-http://localhost:3000}
+      AISOC_AGENTS_PUBLIC_URL: ${AISOC_AGENTS_PUBLIC_URL:-}
       # Opt-in: 0/off/false spends the token ceiling on answer tokens instead
       # of hidden reasoning (thinking-tier models). Unset = provider default.
       AISOC_LLM_THINKING: ${AISOC_LLM_THINKING:-}
@@ -988,7 +1003,18 @@ services:
       AISOC_PUBLISHED_BIND_ADDRS: ${AISOC_CONSOLE_BIND_ADDR:-${AISOC_BIND_ADDR:-127.0.0.1}},${AISOC_BIND_ADDR:-127.0.0.1}
       SECRET_KEY: ${SECRET_KEY:-}
       AISOC_SERVICE_TOKEN: ${AISOC_SERVICE_TOKEN:-}
-      AISOC_API_SERVICE_TOKEN: ${AISOC_API_SERVICE_TOKEN:-}
+      # Self-observation: every model and tool call this service's agents make is
+      # reported to ingest as ai_runtime telemetry under the tenant it ran for,
+      # so the AI runtime rule pack watches AiSOC's own agents too. Hashes and
+      # secret kinds only, never prompt text. Set to 0 to switch it off.
+      AISOC_INGEST_BASE_URL: ${AISOC_INGEST_BASE_URL:-http://ingest-worker:8080}
+      AISOC_AGENT_SELF_OBSERVATION: ${AISOC_AGENT_SELF_OBSERVATION:-1}
+      # The agents worker's own workload credential for the API when the
+      # installer has issued one, so it is attributed, scoped, rotated and
+      # revoked on its own; the shared API token only for an .env that
+      # predates it. The variable name is the one every agents call site
+      # already reads, so none of them changed.
+      AISOC_API_SERVICE_TOKEN: ${AISOC_AGENTS_API_CREDENTIAL:-${AISOC_API_SERVICE_TOKEN:-}}
       # Air-gap posture and the SSRF guard, both off by default.
       #
       # Passed through because an operator could not set them at all before:
@@ -1459,6 +1485,9 @@ services:
       # require_service_auth returns 503 on every mutating route without it
       # in any other environment, which is the intended failure.
       AISOC_ACTIONS_SERVICE_TOKEN: ${AISOC_ACTIONS_SERVICE_TOKEN:-}
+      # Its own workload credential for the API, for ChatOps timeline writes
+      # (scope `cases:note`). The API holds only its digest.
+      AISOC_API_SERVICE_TOKEN: ${AISOC_ACTIONS_API_CREDENTIAL:-}
       AISOC_DEV_MODE: ${AISOC_DEV_MODE:-0}
       # AWS response verbs (deactivate an access key, revoke role sessions,
       # quarantine an instance) sign with stored keys by default. Set to 1 on
@@ -1840,6 +1869,50 @@ services:
       timeout: 5s
       retries: 20
       start_period: 90s
+    networks:
+      - aisoc
+    restart: unless-stopped
+
+  honeytokens-decoys:
+    # The decoy responder for AI attack agents (services/honeytokens/app/decoys).
+    # Same image as `honeytokens`, a different process and port: it answers
+    # whoever the customer's reverse proxy sends to it, so the authenticated
+    # token API must never be behind the same listener. It applies no
+    # migrations (the `honeytokens` container owns the chain), connects as the
+    # runtime role only, and every response is passive
+    # (scripts/check_decoys_are_passive.py). Published on loopback like
+    # everything else; route only the decoy paths to it.
+    profiles: ["extras"]
+    image: ghcr.io/beenuar/aisoc-honeytokens:${AISOC_VERSION:-latest}
+    pull_policy: ${AISOC_PULL_POLICY:-missing}
+    container_name: aisoc-honeytokens-decoys
+    command: ["python", "serve.py", "decoys"]
+    depends_on:
+      honeytokens:
+        condition: service_healthy
+    ports:
+      - "${AISOC_BIND_ADDR:-127.0.0.1}:8016:8015"
+    environment:
+      OTEL_EXPORTER: ${OTEL_EXPORTER:-none}
+      DATABASE_URL: postgresql+asyncpg://aisoc_app:${AISOC_APP_DB_PASSWORD:-aisoc_app_dev_secret}@postgres:5432/aisoc
+      AISOC_SERVICE_TOKEN: ${AISOC_SERVICE_TOKEN:-}
+      HONEYTOKEN_ALERT_WEBHOOK_URL: "${HONEYTOKEN_ALERT_WEBHOOK_URL:-}"
+      # The domain decoy markers are minted under, and the reverse proxies
+      # whose X-Forwarded-For is believed. Documented in
+      # apps/docs/docs/detections/agent-decoys.md.
+      HONEYTOKEN_DECOY_MARKER_DOMAIN: "${HONEYTOKEN_DECOY_MARKER_DOMAIN:-corp.internal}"
+      HONEYTOKEN_DECOY_TRUSTED_PROXIES: "${HONEYTOKEN_DECOY_TRUSTED_PROXIES:-127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,::1/128,fc00::/7}"
+    # A TCP connect, not an HTTP probe: every path this listener answers is
+    # either a decoy or a 404, and a health route would tell an attacker
+    # what is listening.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "python -c \"import socket; socket.create_connection(('127.0.0.1', 8015), 2).close()\" || exit 1"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     networks:
       - aisoc
     restart: unless-stopped

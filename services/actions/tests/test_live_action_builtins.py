@@ -91,7 +91,14 @@ def test_register_builtin_executors_returns_full_count() -> None:
     # Plus 2: the org-level gateway block pair, `block_sender_org` /
     # `unblock_sender_org` on Mimecast — the one connected mail vendor
     # publishing a tenant-wide blocked-senders verb.
-    assert count == 174
+    # Plus 2: Velociraptor's `capture_forensics` arm and the read that goes
+    # with it, `get_forensic_collection`.
+    # Plus 7: cloud containment parity. `snapshot_disks` on AWS, Azure and
+    # GCP, and `quarantine_instance` / `release_instance` on Azure and GCP.
+    # Plus 4: Cloudflare edge rules against AI attack agents,
+    # `block_fingerprint` / `allow_fingerprint` and `virtual_patch` /
+    # `remove_virtual_patch`.
+    assert count == 187
 
 
 def test_builtin_executors_cover_canonical_vendor_capability_pairs() -> None:
@@ -123,6 +130,13 @@ def test_builtin_executors_cover_canonical_vendor_capability_pairs() -> None:
         ("aws", "get_cloud_identity"),
         ("aws", "lookup_cloud_audit"),
         ("aws", "quarantine_instance"),
+        ("aws", "snapshot_disks"),
+        ("azure", "quarantine_instance"),
+        ("azure", "release_instance"),
+        ("azure", "snapshot_disks"),
+        ("gcp", "quarantine_instance"),
+        ("gcp", "release_instance"),
+        ("gcp", "snapshot_disks"),
         ("aws", "reactivate_access_key"),
         ("aws", "release_instance"),
         ("aws", "restore_role_sessions"),
@@ -142,11 +156,15 @@ def test_builtin_executors_cover_canonical_vendor_capability_pairs() -> None:
         ("azure_entra", "revoke_session"),
         ("azure_entra", "revoke_token"),
         ("cloudflare", "allow_domain"),
+        ("cloudflare", "allow_fingerprint"),
         ("cloudflare", "allow_ip"),
         ("cloudflare", "allow_url"),
         ("cloudflare", "block_domain"),
+        ("cloudflare", "block_fingerprint"),
         ("cloudflare", "block_ip"),
         ("cloudflare", "block_url"),
+        ("cloudflare", "remove_virtual_patch"),
+        ("cloudflare", "virtual_patch"),
         ("crowdstrike", "get_detections"),
         ("crowdstrike", "get_host"),
         ("crowdstrike", "isolate_host"),
@@ -157,6 +175,8 @@ def test_builtin_executors_cover_canonical_vendor_capability_pairs() -> None:
         ("defender", "ack_alert"),
         ("defender", "block_ioc"),
         ("defender", "capture_forensics"),
+        ("velociraptor", "capture_forensics"),
+        ("velociraptor", "get_forensic_collection"),
         ("defender", "get_detections"),
         ("defender", "get_host"),
         ("defender", "isolate_host"),
@@ -310,7 +330,7 @@ def test_register_builtin_executors_is_idempotent_with_overwrite() -> None:
     register_builtin_executors()
     # Second call without overwrite would raise — confirm overwrite works.
     count = register_builtin_executors(overwrite=True)
-    assert count == 174
+    assert count == 187
 
 
 def test_register_builtin_twice_without_overwrite_raises() -> None:

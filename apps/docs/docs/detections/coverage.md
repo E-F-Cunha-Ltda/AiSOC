@@ -10,7 +10,7 @@ sidebar_position: 2
 
 # Detection Coverage
 
-Generated: `2026-12-18T01:48:53Z`
+Generated: `2026-12-28T02:42:55Z`
 
 This page is a **curated selection**, not the size of the corpus.
 It picks the highest-scoring rules per threat family from the set
@@ -27,43 +27,43 @@ Sigma compiler began translating rules where they sat: rules under
 
 ## Headline numbers
 
-- **Curated detections**: `621` (target: ≥ 300)
-- **Executable rules considered**: `3344` (quality floor: 0.55)
-- **Unique MITRE techniques covered**: `125`
+- **Curated detections**: `631` (target: ≥ 300)
+- **Executable rules considered**: `3501` (quality floor: 0.55)
+- **Unique MITRE techniques covered**: `124`
 
 ## Coverage by buyer family
 
 | Family | Count | Target | Covered |
 |---|---|---|---|
-| **Ransomware** | 93 | ≥ 25 | ✅ |
+| **Ransomware** | 95 | ≥ 25 | ✅ |
 | **Credential Access** | 100 | ≥ 25 | ✅ |
-| **Lateral Movement** | 77 | ≥ 25 | ✅ |
+| **Lateral Movement** | 82 | ≥ 25 | ✅ |
 | **Data Exfiltration** | 100 | ≥ 25 | ✅ |
 | **Cloud** | 100 | ≥ 25 | ✅ |
 | **Identity** | 100 | ≥ 25 | ✅ |
-| **Supply Chain** | 97 | ≥ 25 | ✅ |
+| **Supply Chain** | 100 | ≥ 25 | ✅ |
 | **Kubernetes / Containers** | 99 | ≥ 25 | ✅ |
 
 ## Distribution
 
 ### By tier
 
-- `imported`: 118
-- `native`: 503
+- `imported`: 127
+- `native`: 504
 
 ### By severity
 
-- `critical`: 164
-- `high`: 278
+- `critical`: 165
+- `high`: 288
 - `low`: 32
-- `medium`: 147
+- `medium`: 146
 
 ### By category
 
 - `application`: 107
 - `cloud`: 166
 - `data-exfil`: 69
-- `endpoint`: 171
+- `endpoint`: 181
 - `identity`: 100
 - `network`: 8
 

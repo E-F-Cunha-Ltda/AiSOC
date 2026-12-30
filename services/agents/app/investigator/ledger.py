@@ -35,6 +35,7 @@ import structlog
 
 from app.closure.authorization import authorize_auto_closure
 from app.investigator.chatops_notify import notify_chatops
+from app.investigator.output_guard import output_infection
 
 logger = structlog.get_logger()
 
@@ -646,6 +647,16 @@ async def load_retriage_candidates(
     return out
 
 
+#: What replaces a quarantined verdict's text on the alert. The alert row is
+#: what the next agent reads, so the original goes no further than the ledger.
+QUARANTINE_NOTE = (
+    "Withheld: this verdict's own text carried instructions ({kinds}), the shape of an "
+    "injection spreading from one agent to the next. It did not close the alert and its "
+    "recommendations were dropped. The original is kept in investigation run {run_id} for review."
+)
+INFECTION_TAG = "prompt-infection"
+
+
 async def persist_auto_triage(
     *,
     run_id: uuid.UUID,
@@ -674,6 +685,7 @@ async def persist_auto_triage(
     business_context: dict[str, Any] | None = None,
     business_impact: dict[str, Any] | None = None,
     vendor_reads: list[dict[str, Any]] | None = None,
+    expected_activity: dict[str, Any] | None = None,
 ) -> bool:
     """Durably record an auto-triage outcome (issue #571) in ONE transaction:
 
@@ -710,6 +722,23 @@ async def persist_auto_triage(
     recommendations = proposed_actions or []
     alert_uuid = _coerce_uuid(alert_id)
 
+    # Prompt infection. Checked before the closure question, because an
+    # infected agent answering "benign, close it" is the attack, and no
+    # policy that would allow the close is a reason to believe it.
+    quarantine: dict[str, Any] | None = None
+    infection = output_infection(rationale, findings, recommendations)
+    if infection:
+        quarantine = {"signals": infection, "rationale": rationale, "proposed_actions": recommendations}
+        auto_closed = False
+        rationale = QUARANTINE_NOTE.format(kinds=", ".join(infection), run_id=run_id)
+        recommendations = []
+        findings = [
+            *(findings or []),
+            f"Prompt infection: the verdict's own text carried instructions ({', '.join(infection)}); "
+            "auto-close withheld, recommendations dropped, text quarantined to this run",
+        ]
+        logger.warning("ledger.prompt_infection", run_id=str(run_id), signals=infection)
+
     try:
         async with pool.acquire() as conn:
             tenant_id = await _resolve_tenant_id(conn, tenant_ref)
@@ -733,6 +762,9 @@ async def persist_auto_triage(
             # now. An authorization that travelled with a verdict would let a
             # tenant disable closure and still have in-flight work close
             # alerts behind them.
+            if auto_closed and (raw_alert or {}).get("triage_only"):
+                auto_closed = False
+                findings = [*(findings or []), "Auto-close withheld: this alert was submitted for triage only."]
             if auto_closed:
                 authorization = await authorize_auto_closure(
                     tenant_ref=str(tenant_id),
@@ -870,6 +902,9 @@ async def persist_auto_triage(
                             "findings": findings or [],
                             "proposed_actions": recommendations,
                             "auto_closed": auto_closed,
+                            # The infected original, kept whole for the analyst
+                            # and nowhere else: absent when nothing tripped.
+                            **({"quarantined_output": quarantine} if quarantine else {}),
                             # Which tenant-authored rules fired, and the cited
                             # business-impact element (both optional). Until
                             # now these travelled only in logs and in-process
@@ -880,6 +915,7 @@ async def persist_auto_triage(
                             # from "an older event predating this field".
                             **({"business_context": business_context} if business_context else {}),
                             **({"business_impact": business_impact} if business_impact else {}),
+                            **({"expected_activity": expected_activity} if expected_activity else {}),
                         }
                     ),
                     first.get("input_hash"),
@@ -905,6 +941,18 @@ async def persist_auto_triage(
                 # pass while the events it explains stayed at one.
                 if not _inserted_a_row(written):
                     llm_exchanges = []
+                elif expected_activity and alert_uuid is not None and not shadow:
+                    # Expected activity (#2558) is recorded on the alert once,
+                    # by the transaction that records the verdict, and only
+                    # from a live run. The queue reads it as one bounded,
+                    # explained factor in `priority_score`; severity, status
+                    # and the vendor's own `priority` are never touched.
+                    await conn.execute(
+                        "UPDATE alerts SET expected_activity = $3::jsonb WHERE id = $1 AND tenant_id = $2",
+                        alert_uuid,
+                        tenant_id,
+                        json.dumps(expected_activity, default=str),
+                    )
                 for exchange in llm_exchanges or []:
                     for kind, text in (
                         ("llm_prompt", exchange.get("prompt")),
@@ -1017,6 +1065,20 @@ async def persist_auto_triage(
                         ungrounded,
                         shadow,
                     )
+                    if quarantine is not None:
+                        # Named on the alert, once, so the queue and any filter
+                        # can find every verdict that was quarantined.
+                        await conn.execute(
+                            """
+                            UPDATE alerts
+                               SET tags = COALESCE(tags, '[]'::jsonb) || to_jsonb($3::text)
+                             WHERE id = $1 AND tenant_id = $2
+                               AND NOT (COALESCE(tags, '[]'::jsonb) ? $3)
+                            """,
+                            alert_uuid,
+                            tenant_id,
+                            INFECTION_TAG,
+                        )
         logger.info(
             "ledger.auto_triage_persisted",
             run_id=str(run_id),

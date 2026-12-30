@@ -192,6 +192,7 @@ class Capability(str, Enum):
     # missing enum member.
     GET_HOST = "get_host"
     GET_DETECTIONS = "get_detections"
+    GET_FORENSIC_COLLECTION = "get_forensic_collection"
     GET_USER_ACTIVITY = "get_user_activity"
     # A distributed osquery query across a fleet, through osctrl, FleetDM or
     # AiSOC's own TLS endpoint. Narrower than it looks: the caller names one
@@ -323,6 +324,9 @@ class Capability(str, Enum):
     # workload that matters.
     QUARANTINE_INSTANCE = "quarantine_instance"
     RELEASE_INSTANCE = "release_instance"
+    # Snapshot every disk attached to a cloud workload, before anyone
+    # rebuilds it. The evidence a cloud incident loses first is the disk.
+    SNAPSHOT_DISKS = "snapshot_disks"
 
     # CODE PLATFORM — containment on the repository host.
     REMOVE_ORG_MEMBER = "remove_org_member"
@@ -356,6 +360,13 @@ class Capability(str, Enum):
     # in ai_provider_clients.py rather than left as a verb with no arm.
     SET_SPEND_CAP = "set_spend_cap"
     RESTORE_SPEND_CAP = "restore_spend_cap"
+    # Edge rules against AI attack agents. An agent rotates addresses and
+    # keeps its client, so the edge blocks the client's TLS fingerprint; a
+    # path being exploited can be closed at the edge until a fix ships.
+    BLOCK_FINGERPRINT = "block_fingerprint"
+    ALLOW_FINGERPRINT = "allow_fingerprint"
+    VIRTUAL_PATCH = "virtual_patch"
+    REMOVE_VIRTUAL_PATCH = "remove_virtual_patch"
 
 
 # Ordered groupings used by the UI to render checkbox groups. The agent

@@ -93,6 +93,16 @@ async def test_build_state_maps_fused_alert():
     assert state.raw_alert["mitre_techniques"] == ["T1003"]
 
 
+async def test_build_state_preserves_the_triage_only_marker():
+    message = _fused()
+    message["triage_only"] = True
+
+    state = build_state(message)
+
+    assert state is not None
+    assert state.raw_alert["triage_only"] is True
+
+
 async def test_build_state_rejects_non_alert():
     assert build_state({"tenant_id": TENANT}) is None
     assert build_state("nope") is None
@@ -453,6 +463,45 @@ async def test_high_confidence_auto_closed_does_not_escalate(monkeypatch):
     monkeypatch.setattr(worker_mod, "run_escalation", _fake_escalation)
     await _worker().triage(_fused())
     assert calls["n"] == 0
+
+
+async def test_triage_only_never_auto_closes_or_escalates(monkeypatch):
+    """A directly submitted alert gets a verdict, not lifecycle control."""
+    monkeypatch.setenv("AISOC_AGENT_ESCALATE_TO_GRAPH", "1")
+    monkeypatch.setenv("AISOC_DETERMINISTIC", "1")
+    monkeypatch.setattr(worker_mod, "resolve_llm_config", _fake_llm_config(allowed=True))
+
+    async def _would_auto_close(state):
+        state.verdict = "false_positive"
+        state.confidence = 0.99
+        state.status = worker_mod.AgentStatus.COMPLETED
+        return state
+
+    monkeypatch.setattr(worker_mod, "run_triage", _would_auto_close)
+    persisted: dict = {}
+
+    async def _persist(**fields):  # noqa: ANN003
+        persisted.update(fields)
+        return True
+
+    monkeypatch.setattr(worker_mod.ledger_module, "persist_auto_triage", _persist)
+    escalated = {"n": 0}
+
+    async def _fake_escalation(state, **kwargs):  # noqa: ANN003
+        escalated["n"] += 1
+        return state
+
+    monkeypatch.setattr(worker_mod, "run_escalation", _fake_escalation)
+    message = _fused()
+    message["triage_only"] = True
+
+    result = await _worker().triage(message)
+
+    assert persisted["auto_closed"] is False
+    assert persisted["verdict"] == "false_positive"
+    assert escalated["n"] == 0
+    assert result is not None
+    assert result["decision_contract"]["operational_disposition"] != "auto_closed"
 
 
 async def test_escalation_can_be_disabled_by_flag(monkeypatch):

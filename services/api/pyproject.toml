@@ -23,7 +23,7 @@ python = "^3.11"
 # version, so a Dependabot bump that lowers the floor fails rather than
 # producing an image that dies on startup.
 fastapi = ">=0.117,<0.169"
-uvicorn = { version = ">=0.29,<0.57", extras = ["standard"] }
+uvicorn = { version = ">=0.29,<0.59", extras = ["standard"] }
 # EmailStr (used in auth/passkeys/tenants endpoints) requires the optional
 # email-validator package, which is only pulled in via the "email" extra.
 # Without it the API crashes on import with "email-validator is not installed".
@@ -155,6 +155,8 @@ python3-saml = ">=1.16,<2"
 # (fixed 0.6.5).
 graphql-core = ">=3.3.1,<4"
 pyasn1 = ">=0.6.5,<0.7"
+pyarrow = ">=18,<25"
+pyiceberg = {version = ">=0.10,<0.13", extras = ["pyarrow"]}
 
 [tool.poetry.group.dev.dependencies]
 # Floored at 9.0.3 for GHSA advisory coverage; the caret pins excluded it.

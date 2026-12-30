@@ -212,7 +212,13 @@ SET claimed_until = now() + make_interval(secs => $1::double precision),
 WHERE o.id IN (
     SELECT c.id FROM fusion_alert_outbox AS c
     WHERE (c.claimed_until IS NULL OR c.claimed_until < now())
-      AND c.created_at < now() - make_interval(secs => $2::double precision)
+      AND (
+          c.created_at < now() - make_interval(secs => $2::double precision)
+          -- A directly submitted alert has no fusion consumer doing inline
+          -- retries, so its triage request must not wait out the grace
+          -- period that protects those retries from a duplicate publish.
+          OR c.payload->>'triage_requested_by' = 'alerts_submit'
+      )
     ORDER BY c.created_at
     FOR UPDATE SKIP LOCKED
     LIMIT $3::int

@@ -50,8 +50,10 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { IncidentTimelineView } from "./IncidentTimeline";
 import { InvestigationLedger } from "./InvestigationLedger";
 import { WarRoomPanel } from "./WarRoomPanel";
+import { CaseSharesPanel } from "./CaseSharesPanel";
 import { RelatedCasesPanel } from "./RelatedCasesPanel";
 import { RegulatoryClocksPanel } from "./RegulatoryClocksPanel";
+import { ForensicCollectionPanel } from "./ForensicCollectionPanel";
 import { CaseResolutionEditor, useCaseResolutionEditor } from "./CaseResolutionEditor";
 import { ContextualActions } from "@/components/copilot/ContextualActions";
 import { canUseDemoData } from "@/lib/demoFallback";
@@ -1114,11 +1116,17 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
           {/* Depth 9.4 — one action opens a Slack or Teams channel for this case
               and mirrors its timeline into it. Above the three columns because
               it is an action on the case, not a facet of it. */}
-          <WarRoomPanel caseId={caseId} />
+          <WarRoomPanel caseId={caseRecord.id || caseId} />
+
+          {/* Scoped, expiring, audited links for responders outside the tenant. */}
+          {!useFallback && <CaseSharesPanel caseId={caseRecord.id || caseId} />}
 
           {!useFallback && <RelatedCasesPanel caseId={caseId} />}
 
-          {!useFallback && <RegulatoryClocksPanel caseId={caseId} />}
+          {!useFallback && <RegulatoryClocksPanel caseId={caseRecord.id || caseId} />}
+          {/* Evidence from the host, planned from the case's tactics. A
+              request is an approval; the collection runs once approved. */}
+          {!useFallback && <ForensicCollectionPanel caseId={caseRecord.id || caseId} />}
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* Left: Linked alerts + IOCs */}

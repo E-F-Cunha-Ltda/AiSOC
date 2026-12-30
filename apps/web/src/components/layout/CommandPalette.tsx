@@ -71,6 +71,7 @@ const NAV_ITEMS: { label: string; href: string; keywords: string[] }[] = [
   { label: 'Dashboard',       href: '/dashboard',    keywords: ['home', 'overview', 'metrics'] },
   { label: 'Alerts',          href: '/alerts',       keywords: ['notifications', 'incidents'] },
   { label: 'Cases',           href: '/cases',        keywords: ['investigations', 'tickets'] },
+  { label: 'Campaigns',       href: '/campaigns',    keywords: ['attack story', 'chain', 'multi-day'] },
   { label: 'Hunt',            href: '/hunt',         keywords: ['threat hunting', 'search', 'kql', 'esql'] },
   { label: 'Explore',         href: '/explore',      keywords: ['data explorer', 'lake', 'sql', 'bi', 'query', 'identity', 'intel'] },
   { label: 'Detection Rules', href: '/detection',    keywords: ['rules', 'detections', 'sigma'] },
@@ -78,6 +79,7 @@ const NAV_ITEMS: { label: string; href: string; keywords: string[] }[] = [
   { label: 'Attack Graph',    href: '/graph',        keywords: ['graph', 'paths', 'cytoscape'] },
   { label: 'AI Copilot',      href: '/copilot',      keywords: ['assistant', 'chat', 'ai'] },
   { label: 'Connectors',      href: '/connectors',   keywords: ['integrations', 'sources'] },
+  { label: 'Hosts & telemetry', href: '/hosts',      keywords: ['inventory', 'hosts', 'collectors', 'silent', 'stale', 'coverage'] },
   { label: 'Settings',        href: '/settings',     keywords: ['preferences', 'profile', 'tenant'] },
 ];
 

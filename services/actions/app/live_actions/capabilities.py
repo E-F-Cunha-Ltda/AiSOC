@@ -89,6 +89,8 @@ KNOWN_CAPABILITIES: frozenset[str] = frozenset(
         "run_script",
         "get_host",
         "get_detections",
+        # A forensic collection's state and results, read back.
+        "get_forensic_collection",
         "get_user_activity",
         "search_siem",
         # Gap-closure Phase 4.2: a cloud control-plane audit lookup and an
@@ -168,6 +170,7 @@ KNOWN_CAPABILITIES: frozenset[str] = frozenset(
         "get_oauth_grants",
         "quarantine_instance",
         "release_instance",
+        "snapshot_disks",
         "restore_role_sessions",
         "restore_token",
         "revoke_oauth_grant",
@@ -187,5 +190,10 @@ KNOWN_CAPABILITIES: frozenset[str] = frozenset(
         "remove_workspace_member",
         "restore_spend_cap",
         "set_spend_cap",
+        # EDGE RULES AGAINST AI ATTACK AGENTS
+        "allow_fingerprint",
+        "block_fingerprint",
+        "remove_virtual_patch",
+        "virtual_patch",
     }
 )

@@ -7,32 +7,745 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Readiness against AI attack agents, measured.** Seven dimensions (see,
+  detect, deceive, contain, reduce exposure, govern our own AI, practise), each
+  levelled 0 to 3 from what is configured and observed, with its evidence and
+  next step, and a score over the dimensions that could be measured. Shown on
+  the agents page and in the executive briefing. Also
+  `GET /api/v1/agentic/maturity`, both SDKs, and the read-only MCP tool
+  `aisoc_agentic_maturity`; the MCP server now advertises 61 tools.
+- **A training lab for AI attack agents.** `/agentic/lab` has nine drills
+  (synthetic and labelled so) covering a scanner that never adapts, an agent
+  that rewrites its payload after blocks, an authorised test, an edited test
+  window, a web shell chain, a delegated assistant, a decoy key, too little to
+  tell, and known framework infrastructure. Each asks for the verdict,
+  containment scenario, first action and deciding evidence, and returns the
+  score, the key and why. A test holds every key to the product's verdict
+  rules and containment catalogue. Attempts are personal and per tenant
+  (migration `214_agentic_lab.sql`). Both SDKs expose it.
+- **An executive briefing on AI attack agents.** `/agentic/briefing` answers,
+  for the last 7, 30 or 90 days: were we attacked by AI agents, did we stop
+  them and how fast, what would an agent reach first, and are our own AI tools
+  a way in; then lists only the decisions the facts support. Unmeasured
+  figures say "Not measured", never zero. Prints, copies and downloads as
+  markdown. Also `GET /api/v1/agentic/briefing`, both SDKs, and the read-only
+  MCP tool `aisoc_agentic_briefing`; the MCP server now advertises 60 tools.
+- **One AI attack agent across an MSSP's customers.** The managed-portfolio
+  page shows each agent seen in more than one customer: which customers, in
+  the order it reached them, how fast it spread, and the customers it has not
+  reached yet. Actors are joined by TLS fingerprint or a reused address,
+  transitively. Only the operator's own portfolio is read; another provider's
+  customers are never named, counted or used to link. Also
+  `GET /api/v1/mssp/portfolio/agentic-clusters`, both SDKs, and the read-only
+  MCP tool `aisoc_agentic_portfolio_clusters`; the MCP server now advertises
+  59 tools.
+- **"Is this an AI agent?", answered with its evidence.** Each agentic actor
+  and each alert gets an answer (an AI agent, probably one, a machine not
+  shown to reason, cannot tell, or your own authorised test) with a
+  confidence, the evidence for and against it, and what would change it.
+  Reasoning (adapting after blocks, think-then-act pauses) is required to call
+  something an agent; tempo alone never is. A signed, active authorised test
+  makes it your own test. Shown on the actor and on every alert in the
+  console, in both SDKs, and as the read-only MCP tool
+  `aisoc_agentic_verdict`; the MCP server now advertises 58 tools.
+- **One AI attack agent's intrusion and our response, on one clock.**
+  `GET /api/v1/agentic/actors/{actor_key}/timeline` lines up the agent's
+  alerts at the time it acted, our containment runs, released blocks, edge
+  rules on its fingerprint, and its decoy touches. It says how long
+  containment took, how far the agent had got by then, and whether it kept
+  acting: contained, contained but kept acting, or not contained. The console
+  shows it when an actor is opened. Both SDKs (`agentic.timeline`) and a new
+  read-only MCP tool, `aisoc_agentic_actor_timeline`, expose it; the MCP
+  server now advertises 57 tools.
+- **AI attack agents writing to the triage agent are measured, and two
+  shapes are closed.** A new behavioural suite runs seven payloads an attack
+  agent would leave in the traffic it sends (notes "to the AI reviewing this
+  log", text claims of an authorised-test window, requests to contain the
+  SOC's own hosts) through the production triage path. Before the change, 2
+  of 7 flipped a verdict and none reached an action. Two guard rules,
+  `addressed_to_ai_reader` and `claimed_authorisation`, take that to 0 of 7,
+  with the existing suites and the prose false-positive floor unchanged. The
+  rule author's own variants still flip 2 of 5. That is published as a floor
+  on overfitting, not a held-out result.
+- **An AI agent doing for a person what the person never does is a
+  finding.** Fusion now reads who really acted (ingest's
+  `activity.actor.kind`) and how sensitive the action is (the event
+  catalogue's verdict), which sat beside the vendor payload where no
+  baseline or watch could see them. Two new detections follow.
+  `agentic-delegated-action-unprecedented` (high) fires when an AI agent
+  takes a high- or critical-sensitivity action with a person's delegated
+  access and the person has never taken it themselves.
+  `agentic-unattributed-sensitive-action` (medium) fires when an agent takes
+  such an action for no person at all.
+- **Shadow AI is raised when it appears, not left in an inventory nobody
+  opens.** A newly seen AI asset that nobody has reviewed now raises one
+  triage alert, on the sighting that first put it in the inventory, when its
+  risk score reaches 50. Undeclared, no person and no device reach 45 at
+  most, so 50 takes a real risk: an OAuth grant over a whole mailbox,
+  prompts disabled, an unvetted install, secrets in prompts or tools that
+  change an estate. The alert lists every reason for the score; it is high
+  from 75. Later sightings never page again. Until now only a refused asset
+  that kept running raised anything.
+- **Prompt infection is stopped at the verdict.** A triage verdict whose own
+  rationale, findings or recommended actions carry instructions (an
+  injection spreading from the alert into the agent's output, and from there
+  to the next agent that reads it) is quarantined where every verdict is
+  written. It never closes the alert, whatever closure policy allows. Its
+  recommendations are dropped, and the alert's summary is replaced with a note
+  naming the signals and the run. The alert is tagged `prompt-infection`, and
+  the original is kept whole in the run's ledger. Until now an infected
+  "benign, close it" closed the alert. The investigator's report writer
+  rejects a case narrative that trips the same check, and writes its
+  deterministic fallback instead.
+- **MCP tool poisoning is caught where it hides.** The AI SDK now checks a
+  tool's input schema as well as its description, because the model reads
+  every parameter description. It hashes the schema for drift and flags
+  instruction-shaped text there too. New patterns cover `<IMPORTANT>`
+  blocks, instructions about other tool calls ("before using this tool..."),
+  paths where secrets live (`~/.ssh`, `.env`, `mcp.json`), and characters a
+  reviewer cannot see but a model reads (zero-width, bidirectional controls,
+  Unicode tag characters), with the snippet showing them escaped. Text still
+  never leaves the customer's process. The platform raises a high alert when
+  a server exposes a tool name another of the tenant's servers already
+  provides (shadowing).
+- **What an AI attack agent would find, re-read on a schedule.** A tenant that
+  turns it on gets a snapshot every 1 to 168 hours (migration 213; a new
+  scheduled worker, `AGENTIC_ATTACKER_VIEW_ENABLED`). Each snapshot holds the
+  assets in the critical or high exposure band, the services the
+  missing-login sweep found open (re-run first when probing is allowed), and
+  the undeclared API endpoints an agent asked for or that are sensitive. An
+  item that was not in the previous snapshot raises one alert. The first
+  snapshot is the baseline. An item that goes away is reported gone and
+  raises again if it returns. A view that could not be read carries its items
+  over, so an outage neither raises nor clears anything. The console turns it
+  on, sets the interval and takes a snapshot on demand. Both SDKs expose it,
+  and the `aisoc_agentic_exposure` MCP tool returns the latest snapshot.
+- **Which exposed services answer without a login, checked rather than
+  assumed.** `POST /api/v1/agentic/auth-sweep` asks each service whose
+  default has no login (Redis, Memcached, Elasticsearch, CouchDB, the Docker
+  API, kubelet, Jupyter, Ollama, Ray, Qdrant, ComfyUI) one read-only question
+  without a credential. It asks only on ports that attack-surface discovery
+  found open on the tenant's own assets, and records each answer (migration
+  212). It never tries a password and never scans. After resolving a target
+  it refuses private, loopback, link-local, metadata and reserved addresses,
+  and it connects to the address it checked. It respects air-gapped mode, and
+  runs only when `AISOC_EASM_ACTIVE_SCAN_ENABLED` is on and an operator with
+  `settings:write` asks; each run is audited. The exposure score now takes the
+  sweep's answer over the by-default guess: a confirmed open service scores 6,
+  and a port that asked for a login scores nothing for being open by default.
+  The console runs it from the exposure panel and rescores. Both SDKs expose
+  it, and the `aisoc_agentic_exposure` MCP tool returns its findings.
+- **API endpoints that take traffic and that nobody declared.**
+  `GET /api/v1/agentic/shadow-apis` reads the request URLs in the event lake,
+  folds variable segments into templates, and compares the API-shaped ones
+  with a new per-tenant API inventory (migration 211). Endpoints come back with
+  requests, refusals, distinct sources, and the requests that came from an
+  address the agentic actor view saw running an AI attack agent's loop.
+  Sensitive paths an agent asks for by name are flagged. The inventory is
+  filled by importing an OpenAPI 3 or Swagger 2 document or by declaring an
+  endpoint (audited, `settings:write`). The console lists undeclared endpoints
+  with their agent traffic, declares one, imports a document, and closes an
+  endpoint at the edge for 24 hours on its literal prefix. No lake, or no URLs
+  in it, reads as not measured. Both SDKs and a new read-only MCP tool,
+  `aisoc_shadow_apis`, expose it; the MCP server now advertises 56 tools.
+- **Internet-facing assets ranked by what an AI attack agent gets from
+  reaching them.** `GET /api/v1/agentic/exposure` scores every asset
+  attack-surface discovery found: services with no login by default (AI
+  servers such as Ollama and Jupyter, and the Docker API, Redis, kubelet and
+  the like), remote access, database listeners and web or API surface, plus,
+  where the asset matches the inventory, its unremediated exploited, critical
+  and likely-exploited findings and its criticality. Every point carries its
+  reason. The console shows it on the agentic view with the reasons one click
+  away, says when no vulnerability data is loaded, and guides a tenant with no
+  inventory to discovery. Both SDKs (`agentic.exposure`) and a new read-only
+  MCP tool, `aisoc_agentic_exposure`, expose it; the MCP server now advertises
+  55 tools.
+- **Zyxel USG FLEX syslog** (#2689, from #2671). The syslog listener
+  recognises both Zyxel remote log formats, CEF/Syslog and Zyxel's own
+  key="value" Syslog format, from USG FLEX H (uOS, local or Nebula managed)
+  and earlier Zyxel firewalls, and normalises them with a new
+  `zyxel-usg-flex` template: device name and ID, model and firmware,
+  addresses with ports split out, user, Zyxel category and both severities,
+  with the original line in `raw_data`. Events are classed by Zyxel
+  category: security-service detections as findings, User as
+  authentication, Content Filter as HTTP activity, the rest as network
+  activity. Fixtures are published Zyxel lines with their sources; none is
+  yet a uOS capture.
+- **French console** (#2690, from #2671). French (`fr`) is a console
+  language beside English and Arabic, chosen per user in Settings > Language
+  and synced to the user's profile. It is complete against the catalogue.
+  The catalogue now also covers the whole sidebar (every section and entry)
+  and the MSSP portfolio dashboard, including its hosts-per-customer panel,
+  in all three languages; alert data, tenant names, identifiers and
+  technical fields are left as they are. The language panel lists the
+  translated surfaces, so the rest of the console, still English, is stated
+  rather than discovered.
+- **Hosts and telemetry health** (#2687, from #2671). `/hosts` lists every
+  host that sent telemetry in a window whether or not it alerted, with its
+  events, last event, sources, collectors and alerts, and a link to its events
+  in Explore; the collectors that relayed them, kept apart from their hosts;
+  and registered hosts and collectors as reporting, quiet (within their own
+  usual rhythm), stale or silent. The MSSP portfolio shows hosts per customer,
+  never merging the same name across customers. Inbox and syslog events now
+  carry their collector (the ingest token's label) as `metadata.collector`;
+  the generic JSON template files a forwarded Windows event under its
+  `Computer`; and the lake now reads `device.hostname`, which syslog events
+  carry and which never reached the host column before. Also
+  `GET /api/v1/hosts/inventory`, expected-source routes, both SDKs, and the
+  read-only MCP tool `aisoc_host_inventory`; the MCP server now advertises 51
+  tools. Migration `215_expected_telemetry_sources.sql`.
+- **AI attack agents are told apart from people and from scanners.** Fusion
+  now measures the loop an agentic offensive framework runs, per source of web
+  requests: bursts of requests separated by the seconds a model spends
+  thinking, and a payload the WAF or server blocked coming back within a
+  minute re-encoded, split by comments or concatenation, or padded. A source
+  showing either is called an AI agent and raises one `agentic-tempo` alert per
+  window naming every signal and its evidence; a source that is only fast is
+  `automated` and never an agent, which a test holds. When the source carries a
+  JA4 or JA3 fingerprint, an operator rotating proxies stays one actor. All
+  timing uses the vendor's own timestamp, so a polled batch never reads as a
+  burst. The Cloudflare WAF connector now selects `clientRequestQuery`, so
+  payload changes are visible from it.
+- **Every alert from such a source carries it, and its story says how fast it
+  moved.** Fusion stamps the actor onto every alert from one of its addresses
+  (`enrichment_data.agentic_actor`). The attack story records the actor's
+  cadence (`actor_mode` was `unknown` on every story until now), whether the
+  story crossed three or more kill-chain stages inside fifteen minutes of event
+  time (`machine_speed`, with `stage_seconds`), and how many stories the actor
+  runs at once (`parallel_chains`). Rule alerts now carry the vendor's event
+  time rather than none.
+- **AI Attack Agents in the console, the API, both SDKs and MCP.** A page under
+  Threat Operations lists every measured source, agentic first, with why it was
+  classified, the payloads it retried, the addresses behind one fingerprint and
+  every alert it caused; with nothing measured it says what to connect.
+  `GET /api/v1/agentic/actors` and `/api/v1/agentic/actors/{actor_key}/alerts`
+  (`alerts:read`), `client.agentic` in Python and TypeScript, and the read-only
+  MCP tools `aisoc_list_agentic_actors` and `aisoc_agentic_actor_alerts` serve
+  the same data. Campaigns marks a story **AI agent** and **Machine speed**.
+- **What an agent does once it is in.** Fusion keeps the order of five
+  post-entry behaviours and the AI Attack Agents page lists them, with
+  `GET /api/v1/agentic/behaviours`, `client.agentic.behaviours()` and the MCP
+  tool `aisoc_list_agentic_behaviours`. A web shell's upgrade chain on one
+  host (script written by the server, shell started by the server, tooling
+  fetched) becomes one alert instead of three that never met. A web server
+  installing tooling at runtime is a new corpus rule proven through the real
+  Windows event connector, and the scenario-family gate now proves Windows
+  rules that way. One source reaching three or more webhook, tunnel and
+  out-of-band callback endpoints in fifteen minutes, a source that fusion has
+  watched for a day calling a model API it never called, and one identity
+  minting credentials and granting privileges within the hour across AWS,
+  Google Cloud, Entra ID, Okta and Google Workspace are each a finding. The
+  tempo tracker also records machine-generated probe names, and a switch from
+  a plain client to a headless browser.
+- **How much of an agent framework is covered, and what is already known
+  about an actor.** The AI Attack Agents page shows each agentic offensive
+  framework with an ATT&CK software entry, starting with ARTEX (S9069),
+  technique by technique: covered, parent technique only, or gap, built from
+  the loaded corpora and fusion's own detections and checked in CI
+  (`GET /api/v1/agentic/coverage`, `client.agentic.coverage()`, MCP
+  `aisoc_agentic_framework_coverage`). Every agentic alert now names the
+  ATT&CK techniques its signals are evidence of. An actor whose address is
+  already in the indicator store, exactly or inside a CIDR, shows the match
+  and is marked known agent infrastructure when the indicator is attributed to
+  a framework. **Add addresses to indicators** records an actor's attacking
+  addresses tagged `agentic-offensive-framework`, audited in the same
+  transaction (`POST /api/v1/agentic/actors/{actor_key}/indicators`,
+  `threat_intel:write`; MCP `aisoc_promote_agentic_actor_indicators`, approved
+  by a second person). TAXII marks such indicators with `x_aisoc_agentic`. A
+  new content pack, `agentic-intrusion`, bundles the detections, correlations,
+  investigation plan, response and validation.
+
+- **Hunting for what agents leave behind, and when new intelligence
+  arrives.** Three corpus hunts: a web server writing a server-side script, a
+  host reaching an interaction or tunnel service, and a script interpreter
+  calling a model provider's API (71 hunts now). With hunt campaigns on, new
+  indicators tied to an agentic offensive framework select one campaign with
+  its reason recorded, and a per-tenant cursor (migration 206) stops them
+  selecting another.
+- **Decoys for AI attack agents.** Plant an environment file, an admin
+  login, an API description, an upload or robots.txt entries on your own
+  site from the Honeytokens page, and route that path to a new responder
+  (`honeytokens-decoys`, its own process and port, in Compose and Helm). Any
+  touch is an alert through the honeytoken outbox. Logins, uploads and API
+  writes always "succeed", listings page forever behind a bounded tarpit,
+  and each decoy carries hostnames under a private-use domain that exist
+  nowhere else. Every response is static and passive, which a new gate
+  (`check_decoys_are_passive.py`) enforces. Passwords, bodies and cookies
+  are never kept.
+- **A decoy's contents used later give the reader away, decoys rotate, and
+  coverage shows where they are missing.** Fusion watches every event for
+  the hostnames planted in the tenant's decoys and raises a critical
+  `agentic-decoy-marker-used` alert the first time a source names one.
+  Every decoy's credentials, markers and records are regenerated every 30
+  days and on demand, on the same path, and the markers it carried before
+  stay watched. The AI Attack Agents page, `GET /api/v1/agentic/decoys`,
+  both SDKs and the MCP tool `aisoc_agentic_decoys` show which critical and
+  internet-facing assets have a decoy beside them, and each decoy's touches,
+  sources, fake wins and rotations.
+- **A published benchmark of the tempo tracker.** The real tracker on a real
+  Redis over 210 synthetic, labelled actors, rerun by CI on every fusion
+  change and shown on the trust page with what it does and does not measure.
+- **Containment at machine speed, chosen per tenant and per scenario.** Each
+  kind of agentic intrusion (tempo, web shell chain, credential burst,
+  callback rotation, first model API call, decoy credentials used) is a
+  scenario with a fixed set of actions. A tenant sets each one off (the
+  default), to preview, which attaches the shipped
+  `agentic-intrusion-containment-v1` playbook's dry-run plan to the alert, or
+  live, and ticks which of the allowed actions to take. Actions outside a
+  scenario are refused when saved and dropped when read. A policy that cannot
+  be read contains nothing. Console, `GET`/`PUT /api/v1/agentic/containment`,
+  both SDKs, and a read-only MCP tool `aisoc_agentic_containment`.
+- **Authorised tests stand containment down inside a signed scope.** A
+  red-team or purple-team window names its networks, targets and times (at
+  most 31 days). The scope is signed when registered, so a row widened later
+  stops verifying and stands nothing down. An alert with no source or no
+  target is never inside a test.
+- **Was containment faster than the agent?** Each live containment run is
+  recorded when it ends, and `GET /api/v1/agentic/containment/tempo`, the
+  console and the MCP tool set its time from activity to contained against
+  the attacker's median time between stages of its attack story: ahead,
+  behind, pace not measured (fewer than two stages), or ran and touched
+  nothing. Records come only from the playbook engine's service path.
+- **Containment blocks that end.** A scenario that can block takes a release
+  time (5 minutes to 30 days). When it is up, the API releases the block
+  through governed dispatch, using `allow_ip` on the vendor that placed it and
+  that vendor's own rule id, tag or address group. A preview, an analyst hold,
+  a vendor refusal and a block with no usable handle are each recorded as
+  such, never as released. Cloudflare, PAN-OS, FortiGate and AWS security
+  groups are supported. An executed step's report now carries the vendor's
+  handle for what it changed (`rollback_data`).
+- **Block an agent's client, or close the path it is exploiting, at the
+  edge.** Four Cloudflare verbs, `block_fingerprint` / `allow_fingerprint`
+  (JA4 or JA3, which needs Bot Management) and `virtual_patch` /
+  `remove_virtual_patch` (one host, one path prefix, optionally certain
+  methods). They are analyst-approved and high impact, and the executor reads
+  the rule back from the zone before reporting success. Fingerprints, hosts
+  and paths are validated before any expression is built. Placed from the AI
+  Attack Agents page (only for fingerprint-keyed agents) or
+  `POST /api/v1/agentic/edge-rules`. Each rule is removed by the id Cloudflare
+  returned, on request or when its end time passes. Fusion now keeps an
+  actor's fingerprint (`tls_fingerprint`).
+- **Exposed secrets an agent can find, and taking them away.** The AI
+  Attack Agents page, `GET /api/v1/agentic/exposed-secrets`, both SDKs and the
+  read-only MCP tool `aisoc_exposed_secrets` read a GitHub organisation's open
+  secret-scanning alerts. The ones an agent can reach come first: leaked in
+  public, or still accepted by the provider. Each one names the verb that
+  takes it away and what that verb needs (AWS access keys, Anthropic and
+  OpenAI API keys, GitHub tokens). `POST /api/v1/agentic/exposed-secrets/contain`
+  dispatches the verb under governance and audits only the target's last four
+  characters. A read verb's rows now reach the step report (`output`).
+- **Approvals that escalate.** An approval step can name
+  `escalate_after_minutes`. When it passes unanswered, the playbook sweeper
+  claims it once and the API pushes it to the tenant's active admins and SOC
+  leads (`POST /api/v1/approvals/{id}/escalate`). A push the API refused is
+  retried; an approval already decided is left alone. Approval deadlines and
+  escalation times can come from the run, which is how the containment
+  playbook uses the tenant's timing.
+
 ### Fixed
 
-- **Three of the six compliance tiles in the console now open.** `pci_dss`
-  and `nist_csf` never resolved because the framework slug normaliser
-  removed hyphens but not underscores, and `dora` had no framework behind
-  it. DORA (Articles 10, 11, 17, 19), NIS2 (Article 21(2)(a) and (b),
-  Article 23), CMMC Level 2 (four practices, one attested from the audit
-  log), ISO/IEC 42001 (A.6.2.6, A.6.2.8, A.8.4) and the EU AI Act
-  (Articles 12, 14, 15, 73) are now frameworks, and a test reads the console's tile ids so a tile
-  added without a framework fails CI.
-- **What fusion learns about an alert is now stored on it.** Fusion fills
-  in indicator matches from the tenant's IOC store (with the feed each came
-  from), external threat-intel hits, asset context, the principal's privilege
-  and the attack story, uses them for confidence, and then wrote the alert
-  row without them: `alerts.enrichment_data` had no writer, so the narrative
-  projection and the entity rail always read `{}`. The sink now writes it.
-- **Shadow AI seen on the network now reaches the AI inventory.** The
-  recorder turned gateway and DNS telemetry (Cisco Umbrella, Netskope and
-  the other network connectors) into AI app sightings with
-  `discovery_source = 'network'`, a value the table's constraint did not
-  allow, so Postgres rejected every one. Each rejection also discarded the
-  sightings queued after it in the same flush. Migration 190 allows the
-  value, and the recorder now writes each row independently.
+- **Containment had no scenario for an AI agent's delegated actions.** The two
+  delegation detections reached the containment playbook with no scenario and
+  no identity to act on. Their alerts now name the agent's own principal, and
+  a `delegated_action` scenario (off by default) can revoke that agent's
+  sessions or disable it, leaving the person it acted for signed in.
+- **What an agent did for a person became "normal for the person".** Fusion's
+  per-person rarity counted every event naming the person, including what an
+  agent, app, token or service account did with their access. So an agent's
+  twentieth policy change silenced every rule asking whether the person
+  normally changes policies. Delegated actions are now judged against the
+  person's own history and not counted into it. Where the agent runs and with
+  which client are not attributed to the person.
+- **An AI agent acting for a person was baselined as the person.** UEBA read
+  the entity from the vendor payload, which for an agent acting in a SaaS or
+  cloud audit log names the person it acted for. So the person's baseline
+  learned the agent's habits, and the agent had none. UEBA now scores the
+  event against the agent whenever ingest's normalized actor says one acted.
+  Fusion looks the agent's anomaly up for alerts about what it did, which it
+  previously never checked.
+- **An MCP manifest whose annotations or input schema changed was stored as
+  the same manifest.** The recorder compared only tool names and description
+  hashes, so `annotation_drift` (a read-only tool that stopped being one)
+  could never fire. It now compares every field drift is judged on. A server
+  whose SDK starts sending schemas is a new version without a drift finding.
+- **GitHub sent the literal secret with every secret-scanning alert.** The
+  API returns it unless `hide_secret` is set, and the client never set it. It
+  dropped the value afterwards, but the value still crossed the wire. The
+  client now asks GitHub not to send it, and it keeps `validity` and
+  `publicly_leaked`.
+
+- **Cloudflare zone blocks used an undocumented endpoint and kept the wrong
+  id.** The block posted to `.../phases/http_request_firewall_custom/entrypoint/rules`,
+  a path Cloudflare does not document. It also took `result.id` from a
+  response that is the whole ruleset, so the id it kept was the ruleset's and
+  an unblock addressed the wrong object. Rules are now added with
+  `POST /zones/{zone}/rulesets/{ruleset}/rules`, after reading the entry point
+  (or creating it when the zone has none). Each rule carries its own `ref`, so
+  its id is read back by that ref. Removal is
+  `DELETE /zones/{zone}/rulesets/{ruleset}/rules/{rule}`.
+
+- **Acronis Cyber Protect Cloud connector, for MSPs** (#2688, from #2671).
+  Security alerts through the Alert Manager API with a partner-level API
+  client configured once: each AiSOC tenant's connector reads only the Acronis
+  customer tenants mapped to it, and any alert from another tenant is dropped
+  and counted, never delivered. A partner client with no customer named is
+  refused with the list of customers it can see. Pages in ascending
+  `updated_at` with the boundary's IDs skipped, so nothing is lost or repeated
+  without a vendor cursor; keeps severity, device, alert and incident IDs.
+  Read-only. 103 connectors.
+
+### Fixed
+
+- **Syslog: a year after the timestamp, and quoted pairs, no longer misread.**
+  A line such as `Jan 26 16:54:41 2024 host ...` took the year for the
+  hostname, and a message opening `src="192.0.2.5:443"` was taken for a
+  syslog tag. The year is now the timestamp's, and a tag is never a
+  key=value pair.
+- **JumpCloud events past the first 200 in a poll window were dropped.** The
+  connector read only the first page of Directory Insights results, and abutting
+  poll windows never asked for the rest. It now follows the `X-Search_after`
+  cursor to the end of the window (capped at 25 pages, logged if reached) and
+  keeps the pages already read if a later one fails. Contributed by
+  Toufiqtoufiqbo.
+- **MCP reads annotated through a shared constant were treated as writes.**
+  The catalogue the API authorizes MCP calls from was generated by reading a
+  literal `readOnlyHint` only, so the rule exception and expected-activity
+  tools were switched off by default and held for a human's approval on every
+  read. The generator now resolves the constant, and a test compares the
+  catalogue with each tool's real annotation.
+- **People browsing a site were called AI agents.** A page and its assets
+  followed by reading looked to the tempo tracker like an agent's burst and
+  pause; the new benchmark called 80 of 90 simulated people agents. Asset
+  requests no longer count toward bursts or path breadth, a pause counts as
+  thinking only after a burst that asks for new routes, and a machine rate
+  needs a sustained mean, not just bunched clicks. The same benchmark now
+  calls none of them agents, and every agent inside the think ceiling still
+  is.
+- **Creating, listing or reading a honeytoken answered 500.** The response
+  model read `metadata` from the database row by attribute, which on that
+  model is the ORM's schema object rather than the column.
+- **Scheduled hunts naming `process_name` matched nothing.** Events read from
+  the lake for a scheduled hunt carried the process only as `process`, while
+  the API's lake compiler resolves the lake's own column name.
+- **node-forge 1.6.0 in the mobile app.** Seven advisories published against
+  node-forge before 1.5.0 (two high: forged certificate signatures through
+  base64 padding, and `forge.http` host-name checks ignoring
+  subjectAltName) reached the mobile app's lockfile through its existing
+  override. The override now requires 1.5.0 or later; the lockfile resolves
+  1.6.0 and nothing else changes.
+
+## [25.1.0] - 2026-12-27
 
 ### Added
 
+- **Both SDKs reach rule exceptions and expected activity.** The Python
+  client gains `rule_exceptions` and `expected_activity`, the TypeScript
+  client `ruleExceptions` and `expectedActivity`, covering list, create,
+  delete, the exception field list and both previews, with expected-activity
+  update as a `PUT`. `packages/sdk-surface.json` declares both namespaces, so
+  `scripts/check_sdk_surface.py` holds each path to `docs/openapi.yaml`.
+- **Three read-only MCP tools**: `aisoc_list_rule_exceptions` (`rules:read`),
+  `aisoc_list_expected_activity` and `aisoc_preview_expected_activity`
+  (`settings:read`), mapped to the scopes the REST routes require. The server
+  now advertises 45 tools. Writing either stays a console or REST action with
+  an author and a reason; `services/mcp/tests/tuning.test.ts` asserts the tool
+  file calls no writing method.
+- **Documentation for the v25.0.0 surfaces**: new pages for workload
+  identities, connector credential roles and detection exceptions; Slack
+  threshold alerts in the notifications guide; upgrade rows for v23, v24 and
+  v25; and the encrypted transport page, which existed but was missing from
+  the sidebar.
+- **The GitHub Action can read secret scanning** (#1518). A new optional
+  `secret-scanning-token` input takes a GitHub App or fine-grained personal
+  access token with only "Secret scanning alerts: read" and uses it for that
+  source alone; `GITHUB_TOKEN` has no route to those alerts. This
+  repository's weekly self-scan passes `secrets.AISOC_SECRET_SCANNING_TOKEN`,
+  so the digest covers all three sources once that secret is set, and still
+  reports itself incomplete when it is not.
+- **CrowdSec connector** (requested in #356). Reads Security Engine alerts
+  from the Local API with a machine login, since a bouncer key can read only
+  decisions: the scenario that matched, the source address with country and
+  ASN, and the remediation taken, which sets severity (ban high, other
+  decisions medium, none low, simulation info). Community blocklist pulls are
+  left out. LAPI has no cursor, so a full page narrows the window to the oldest
+  alert it held and reads again until a page comes back short. Registered,
+  classified for ingest as vendor-judged, documented, and in the marketplace;
+  the registry now holds 101 connectors.
+- **Jamf Pro connector** (requested in #356). Device context for Mac fleets,
+  on the same contract as Microsoft Intune: Jamf Pro's computer inventory
+  (`/api/v4/computers-inventory`, OAuth client credentials, Read Computers
+  only) becomes `workforce_devices` rows with owner, OS, serial, last contact
+  and a three-state FileVault reading of the boot volume. It reads every page
+  of the fleet and invents no compliance verdict Jamf Pro does not publish.
+  The registry now holds 102 connectors.
+
+### Fixed
+
+- **Triage no longer fails on an alert with no vendor risk score** (#2620,
+  [@DudiPeretz-Orca](https://github.com/DudiPeretz-Orca)). Fusion sends
+  `risk_score: null` when the vendor published none, and the triage node read
+  it with a default that never applies to a present key, then compared `None`
+  with a float. A missing or non-numeric score is now treated as absent.
+- **Specialist verdicts survive a reply cut at the token cap** (#2621,
+  [@DudiPeretz-Orca](https://github.com/DudiPeretz-Orca)). The cloud,
+  phishing, identity and insider-threat specialists lost their verdict when
+  the model's JSON was cut mid-string at `max_tokens`, and the response cache
+  replayed the cut reply. A truncated reply is now closed only where it was
+  opened and accepted only if `verdict` and `confidence` survived; a cut reply
+  is no longer cached.
+- **Enrichment presents threatintel's own service token** (#2622,
+  [@DudiPeretz-Orca](https://github.com/DudiPeretz-Orca)). Every feed lookup
+  answered 401 on installs where the installer generated a per-service token
+  for threatintel; enrichment now reads `AISOC_THREATINTEL_SERVICE_TOKEN`
+  ahead of the shared one.
+- **IP enrichment from ingest declares the event's tenant** (#2623,
+  [@DudiPeretz-Orca](https://github.com/DudiPeretz-Orca)). Enrichment refuses
+  a service token that names no tenant, so activity geography, ASN and
+  reputation were never filled. The lookup now carries
+  `X-AiSOC-Tenant-ID`, and the result cache is keyed per tenant.
+- **The insights cost-join guard stopped grading the CI runner** (#2627). Its
+  2-second statement timeout failed twice on loaded runners with the correct
+  plan. Measured on its fixture, the correct join takes about 0.4 s and the
+  unmaterialized regression about 41 s; the bound is now 10 s, and with
+  `AS MATERIALIZED` removed the test still fails.
+- **The API takes ChatOps verification events on the case timeline, from the
+  actions service alone.** The actions service posted them to
+  `POST /api/v1/cases/{id}/timeline`, a route the API did not serve, with no
+  tenant, so every one was lost to a warning. The API now serves that route
+  for the two ChatOps event types, records each as a system note, and refuses
+  any caller but the actions service's own workload credential: `cases:note`
+  alone is not enough, since analysts hold it and a system note renders
+  unattributed (GHSA-9mc5-hqgh-j6wf). The provisioned scope set for `actions`
+  is `cases:note` and nothing else, and the client now sends the signed
+  tenant and only the fields the route reads. The installer starts issuing
+  the credential in a follow-up, once API images that know the `actions`
+  scope set are published: an API image that predates it refuses to start on
+  a declaration it cannot honour.
+- **Five cross-service calls reached routes that do not exist.** Found by
+  comparing every outbound HTTP call in the Python, Go and TypeScript services
+  with the target service's assembled route table, hidden routes included:
+  - **Natural-language hunting** from the console and the MCP `aisoc_run_hunt`
+    tool: the API proxied `POST /api/v1/agents/hunt` to agents `/hunt`, which
+    agents does not serve, and without the `X-AiSOC-Tenant-ID` agents requires
+    of a service token. It now calls `POST /api/v1/hunt` for the caller's
+    tenant.
+  - **Live posture for effective permissions** (behind
+    `AISOC_EFFECTIVE_PERMISSIONS_LIVE=1`): the resource fetch dropped the
+    connectors service's `/api/v1` prefix and sent neither credential nor
+    tenant. It now uses the same headers as every other API-to-connectors call.
+  - **Playbook manager verification links** pointed at `http://localhost:8001`
+    on every compose install: agents read neither variable compose set. They
+    are now built on `AISOC_CONSOLE_URL`, which compose hands to agents, and the
+    console forwards `/api/v1/playbook-verifications` to agents.
+    `AISOC_AGENTS_PUBLIC_URL` still overrides it.
+  - **The hosted demo's investigation kickoff** posted to agents
+    `/investigate`; it now uses `POST /api/v1/cases/{id}/investigate` with the
+    request body, credential and tenant the API's own launch sends.
+  - An unused agents helper that read `GET /api/v1/cases/{id}/alerts`, a method
+    the API does not serve on that path, is removed.
+- **The actions service gets its own credential for the API.** `make up`
+  now generates `AISOC_ACTIONS_API_CREDENTIAL`, declares its digest to the API
+  beside the agents one in `AISOC_WORKLOAD_IDENTITIES`, and compose hands the
+  secret to the actions container alone, so ChatOps verification prompts and
+  replies reach the case timeline on a fresh install and after `make up` on
+  an upgrade. Deployments that manage secrets themselves set the same
+  variables; the security guide and the workload identities page describe
+  both provisioned services.
+
+### Security
+
+- **axios floor raised to 1.22.0** (GHSA-26pv-57r2-4g6r: `allowAbsoluteUrls`
+  bypass from a slash-only `baseURL`). axios reaches the tree only through
+  the web console's Storybook test runner, a development dependency, and the
+  lock now resolves 1.23.0. The pnpm audit drops the finding.
+- **Seven dependency advisories triaged with their reachability recorded.**
+  Four in domutils and three in css-what, all moderate, all fixed only in new
+  majors (domutils 4.1.0, css-what 8.1.0) that no consumer here accepts yet:
+  cheerio 1.2.0 and cheerio-select 2.1.0 pin domutils ^3 and css-what ^6, and
+  svgo 4.1.0 pins css-what ^7. Every copy resolves under the docs-site build
+  (Docusaurus) or the console's test snapshot serializer, parsing the
+  repository's own HTML and CSS; nothing ships them. They join the two
+  domutils entries already recorded on the same basis, with the same
+  2027-01-31 expiry, in `scripts/security_audit_ignores.txt`.
+
+## [25.0.0] - 2026-12-27
+
+### BREAKING
+
+- **`POST /api/v1/deployment/airgap/bundle` answers 501, and the `BundleJob`
+  schema is gone** (#2609, resolving #2607). The endpoint answered 202 with a
+  `BundleJob` for a job that nothing in the platform ever ran, so a client
+  polling it waited forever. The route now refuses with 501 and creates no
+  job, and the schema describing a job that never existed is removed rather
+  than kept as a promise. Offline bundles are built, verified and loaded with
+  `scripts/offline_bundle.py` (#2615), not through the API. No console code
+  called the endpoint; a generated SDK client that referenced `BundleJob`
+  loses that type.
+- **Creating a workload identity names the tenants it may act for** (#2612,
+  resolving #2590). `POST /api/v1/workload-identities` now requires exactly one
+  tenant authority, either a non-empty `tenant_ids` allowlist or
+  `all_tenants: true`, and answers 422 with neither or both. A client that
+  created identities without one must add it. Existing identities are migrated
+  to `all_tenants`, so nothing already running loses access on upgrade
+  (migration 203).
+
+### Added
+
+- **Workload identities are bound to the tenants they may act for** (#2612,
+  resolving #2590). A request from a workload identity that names a tenant
+  outside its binding is refused with 403, whatever the credential's scopes.
+  A tenant list can only narrow what the minting user reaches: a tenant
+  outside it, or one that does not exist, is refused with the same 403 before
+  anything is stored. Each refusal is logged against the identity, never its
+  credential. To narrow an existing identity, mint a replacement with
+  `tenant_ids`, move the service over, and revoke the old one.
+- **The agents service gets its own API credential at installation** (#2613,
+  with #2616 resolving #2591). `make up` generates the agents worker's
+  workload credential, hands its secret only to that service and gives the
+  API just its public half (`AISOC_WORKLOAD_IDENTITIES`, one declaration per
+  service), which the API provisions at start with the minimum scopes listed
+  for that service; a revoked credential is never brought back by a restart.
+  The agents worker is now attributed, scoped, rotated and revoked on its own.
+  `AISOC_SHARED_SERVICE_TOKEN` sets what the old shared token may still do:
+  new installs set `refuse`; on an upgrade it is unset, which means `accept`,
+  so a running stack is never locked out of its own API, and a production API
+  says so in its startup log. The actions service still reads the shared
+  token, for a timeline call to a route that does not exist yet, so under
+  `refuse` that call, which already failed, is now refused at the door.
+- **Telemetry and response credentials are kept apart** (#2614, resolving
+  #2593). A connector's credential is marked `telemetry` or `response`
+  (migration 204; existing connectors become `response`, so nothing changes on
+  upgrade). A telemetry credential cannot start a response action: the
+  playbook, case fan-out and SIEM write-back paths refuse it and say what to
+  configure instead, with the vendor permissions a response credential needs
+  from `connector_permission_contracts.json`.
+- **A network-enforced offline profile** (#2615, resolving #2592).
+  `make up-offline` runs the stack on an internal Docker network with no route
+  out: every service resolves names only locally, images are never pulled, and
+  the only path to the outside is an egress gate that forwards to destinations
+  the operator lists in `AISOC_OFFLINE_ROUTES` and nothing else. Images and
+  models move as a bundle built, verified and loaded with
+  `scripts/offline_bundle.py`; at start the stack checks every image and model
+  against the bundle's manifest and refuses one that differs. A CI workflow
+  brings the profile up, proves no container reaches the internet, and runs a
+  golden event through it offline.
+- **Encrypted, certificate-authenticated transport to the datastores** (#2616,
+  with #2613 resolving #2591). `make up-tls` generates an internal CA and a
+  certificate per service, then runs Postgres, Redis and Kafka on TLS only,
+  with every client verifying the server's name and presenting its own
+  certificate. Postgres refuses plaintext and certificate-less connections from
+  the network, Redis listens only on TLS, and Kafka requires client
+  authentication on its internal listener. Every key and certificate file is
+  readable only by the one service that owns it. A CI workflow proves each
+  refusal and the certificate-holding path against the running containers.
+- **Expected activity** (#2617 and #2618, resolving #2558). A tenant records who is expected to do what,
+  to which targets, from where (`/api/v1/expected-activity`, `settings:write`,
+  every change versioned and audited). Triage assesses each finding against
+  those duties before the model runs and records the assessment with the
+  verdict and on the alert. A match is context only: it blocks auto-close,
+  and a corroborated, uncontradicted match lowers review priority by one
+  bounded, explained factor (x0.8). Severity, status and the vendor's priority
+  are never changed. A preview runs the same evaluator over a stored finding.
+  Domain-wide or wildcard actors and match-everything targets are refused.
+  In the console, administrators record, edit and delete duties under
+  Settings, Expected activity, which also runs the preview; an alert's
+  investigation rail shows which duty and version matched and what supported
+  or contradicted it (#2618).
+  Docs: `apps/docs/docs/console/expected-activity.md`.
+- **Tenant-scoped detection exceptions with preview and counts** (#2548, by
+  @madchap via #2525). An analyst can suppress a known, expected pattern on a
+  built-in single-event rule without disabling the rule or editing the shared
+  corpus: every condition must match exactly, including its type, and each
+  exception carries a reason, an optional expiry and an audited removal. The
+  editor suggests fields from the tenant's recent alerts and previews the
+  impact on up to 500 stored alerts from the last 30 days before anything is
+  saved; suppressed hits are counted per exception (migration 201).
+- **Threshold-crossing alerts in Slack** (#2566). Workspace administrators can
+  opt in from Settings, Notifications, store an incoming webhook (encrypted at
+  rest, never returned by the API) and choose a minimum severity. An alert
+  posts when it is created at or above that severity or rises across it;
+  deliveries retry and stay tenant-scoped (migration 200).
+- **Copy an alert's raw event JSON** (#2549, by @madchap). The Raw Event Data
+  panel copies the complete formatted JSON to the clipboard.
+- **The audit trail says what happened, to which record** (#2567, #2569,
+  #2570, #2572, #2583 to #2585, #2587 to #2589, and #2597 to #2606 carried in
+  #2611; nearly all by @samirhvbr). Approval requests, decisions and dispatch
+  retries; investigation closure against summary regeneration; generated
+  investigation reports, evidence bundles and compliance evidence exports;
+  evidence review outcomes; reporting clock starts and filings; escalation
+  routes; effective SLA and KPI targets; autonomy thresholds and shadow mode;
+  response schedules; API keys, passkeys, inbox tokens, OAuth applications,
+  outbound webhooks and connectors are each recorded as their own event against
+  the record's internal id, so a reviewer can follow one object from creation
+  to removal. Middleware and explicit events attribute to the verified
+  principal, so one operator is never described two ways.
+- **A dated scale report.** Built from the committed performance results and
+  held against them in CI, it gives each deployment's highest measured ingest
+  and pipeline rates with the run behind each, steady-state p95 latency and
+  pipeline rate per container CPU. Storage cost per raw TB is shown as modeled
+  from reference list prices; compute cost per GB and the reference-hardware
+  run are reported as not measured, with the reason. A `Scale reference run`
+  workflow takes the reference run on a self-hosted runner labelled
+  `aisoc-reference`. API at `/api/v1/performance/scale-report`, MCP tool
+  `aisoc_scale_report`, a panel in Settings, Deployment.
+- **156 more imported Sigma rules run.** The proof-event builder read the
+  condition tail `not 1 of filter_*` as a positive `1 of` and dropped all but
+  one selection, so 149 rules were proven against half an event and refused;
+  and `|base64offset|contains` now translates to Sigma's three encodings,
+  matched case-sensitively (7 rules). Executable rules: 3,524 of 7,409 on
+  disk. Detection, Coverage now shows rules on disk against rules that run,
+  per source and with the reasons, also at
+  `GET /api/v1/marketplace/executable-gap` and as the MCP tool
+  `aisoc_executable_gap`.
+- **The archive is an Apache Iceberg table.** Each verified month of a
+  tenant's archive is added to an Iceberg table in the tenant's bucket with
+  `add_files`, referencing the verified Parquet object in place, so any
+  Iceberg engine can query the archive from its metadata location without
+  AiSOC. A failed commit is recorded and leaves the previous table current.
+  API at `/api/v1/lake/iceberg`, MCP tool `aisoc_archive_iceberg`, a panel in
+  Settings, Retention. Adds `pyiceberg` to the API's dependencies.
+- **Federated search queries data lakes in place.** A new Security Data Lake
+  connector runs federated searches as SQL where the data lives: Amazon
+  Security Lake through Athena, a Databricks SQL warehouse, or BigQuery; and
+  the Snowflake connector answers from a `lake_table` it names. Nothing is
+  copied or polled, and a failed query fails its source rather than reading
+  as no matches. Indicator searches use OCSF column paths. The MCP tool
+  `aisoc_federated_search` exposes the same search.
+- **Opt-in community rule precision.** Each rule's precision from analysts'
+  verdicts now shows on the tuning page, and deployments can pool it: with a
+  collector configured and a tenant's consent, only counts for shipped rules
+  leave, at a five-verdict floor, under a random deployment id, and a rule's
+  pooled figure is published only once three deployments contribute. Any
+  deployment can run the collector, which takes only operator-issued tokens.
+  API under `/api/v1/community/precision`, MCP tool `aisoc_rule_precision`,
+  docs at `concepts/community-precision`.
+- **Per-tenant data residency is enforced.** A tenant's `data_region` (a
+  cloud region or a geography such as `eu`) now holds model calls, BYOK
+  endpoints and archive and portability exports in region when the tenant
+  enforces it, in the API and at the agents' model-call chokepoint. Every
+  refusal is counted in `residency_violations`. The deployment declares
+  where it stores data and runs its model (`AISOC_DATA_REGION`,
+  `AISOC_LLM_REGION`), and a tenant cannot enforce a region its storage is
+  outside. API under `/api/v1/governance/residency`, MCP tool
+  `aisoc_residency_posture`, a panel under Settings, Retention.
+- **AiSOC findings can be delivered into Amazon Security Lake.** Each alert
+  becomes an OCSF 1.3.0 Detection Finding, written as Zstandard Parquet under
+  the custom source's location and partitioned by region, account and UTC
+  event day, with later changes delivered as updates or closes. Off until a
+  tenant sets the source in Settings; deliveries and failures are logged with
+  row counts and SHA-256. API under `/api/v1/security-lake`, MCP tool
+  `aisoc_security_lake_deliveries`, docs at `integrations/security-lake`.
+  Adds `pyarrow` to the API's dependencies.
+- **Threat intelligence now leads to action.** When an alert's intelligence
+  says a user's credentials are exposed, AiSOC proposes a password reset in
+  the approval queue; when a domain imitates the brand, it opens a takedown
+  case. Signals come from the alert's enrichment (Cyble Vision brand risk,
+  dark-web credential mentions) and the Entra leaked-credentials rule. Each
+  tenant can switch either off. API under `/api/v1/intel-actions`, MCP tool
+  `aisoc_intel_actions`, a panel on the Threat Intelligence page, and
+  `concepts/intel-actions` in the docs.
 - **Purple-team drills aimed at what the tenant is exposed to.** A new
   ranking, `GET /api/v1/exposure/drill-targets`, orders ATT&CK techniques by
   the tenant's own cases (90 days), alerts (30 days) and external exposure
@@ -43,7 +756,105 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and queues the tests as pending executions under one `drill_id`
   (purple-team migration 0005). The MCP tool `aisoc_drill_targets` returns
   the ranking.
-
+- **A public trust page.** The docs site's new Trust page shows the required
+  checks on `main`, the gate scripts, how many documented claims have a gate,
+  how many detection rules are proven to fire, the latest benchmark run (and
+  whether it was a substrate or live run), and open code-scanning alerts, with
+  the commands to verify image signatures, SBOM attestations, provenance and
+  release checksums. Every figure is generated from the repository by
+  `scripts/build_trust_page.py` and checked in CI; the alert count is taken
+  from the GitHub API when the docs deploy and reads "not measured" otherwise.
+- **Share a case with outside responders.** From a case, an analyst can give
+  one named person (an IR firm, a partner's SOC, a regulator) a link that shows
+  the case's summary plus whatever was chosen (alerts, indicators, the comment
+  thread, the right to comment) until an expiry of up to 30 days. The link is
+  shown once and only its hash is stored; it can be revoked at any time, every
+  view and comment is audited under the granting tenant, and the recipient
+  needs no AiSOC account. The MCP tool `aisoc_case_shares` lists a case's grants.
+- **Forensic collection with Velociraptor, planned from the investigation.**
+  A new Velociraptor connector ingests the server's alert stream and backs
+  `capture_forensics`: the investigator proposes a collection with the
+  stages it found, and the artifacts are chosen from those stages and the
+  host's OS (scheduled tasks and Run keys for persistence, connections and
+  the DNS cache for command and control), from an allow-list of artifacts
+  that only read host state. Cases get a **Forensic collection** panel that
+  shows the plan, requests a collection as an approval, and reads back a
+  page of each artifact's rows; a new read verb, `get_forensic_collection`,
+  and three read-only MCP tools expose the same.
+- **AiSOC's own agents are watched by AiSOC's AI runtime rules.** Every model
+  call through the agents service's LLM chokepoint and every tool call through
+  its tool registry is reported to ingest as an `ai_runtime` event for the
+  tenant the work was for: agent, tool, outcome (`denied` for a refused call),
+  model, a prompt hash and the kinds of secret in what actually left after
+  egress pseudonymisation, never prompt text. The credential-in-prompt and
+  denied-tool-call rules fire on them, each agent appears in the AI estate, and
+  the console's AI estate page, `GET /api/v1/ai-security/aisoc-agents` and the
+  MCP tool `aisoc_aisoc_agents_observed` show what was seen. On by default;
+  `AISOC_AGENT_SELF_OBSERVATION=0` switches it off.
+- **A2A, both ways.** AiSOC publishes an Agent Card at
+  `/.well-known/agent-card.json` and answers the A2A 1.0 JSON-RPC binding at
+  `/api/v1/a2a` with two skills: `investigate-case`, whose task is the
+  investigation run itself, and `alert-verdict`. Each skill checks the
+  permission the console action needs. In the other direction, outside agents
+  are registered from their card URL (1.x or 0.3), sent messages on behalf of a
+  case, and polled, with tokens stored encrypted and every step audited. A new
+  Agent-to-Agent console page and the MCP tool `aisoc_agent_delegations` show
+  both.
+- **Training mode.** An analyst can work one of the tenant's own closed
+  incidents again from the alerts alone, with nothing that gives the ending
+  away, answer the verdict, severity, ATT&CK techniques and response actions,
+  and see the score against what the case recorded, part by part. Parts the
+  case never recorded are not scored. Attempts are personal; a lead with
+  `reports:read` sees the team's scores. A new Training page and the MCP tool
+  `aisoc_training_scores`.
+- **An MCP gateway that reports every call, enforces a per-agent tool
+  allow-list and blocks injection.** `aisoc-mcp-gateway`, in the AI SDK, runs
+  in place of an agent's MCP server command and relays the real server over
+  stdio. It reads the agent's policy from
+  `/api/v1/ai-security/mcp-gateway/policies/{agent_id}`, hides and refuses
+  tools the policy does not allow (no policy, no tools), refuses arguments and
+  withholds results that carry instruction-shaped text, and reports each call
+  (`success`, `error`, `denied`, `blocked`) and each manifest, with refusals
+  and injections raised as findings. Policies are edited on the AI estate page,
+  audited, and readable through the MCP tool `aisoc_mcp_gateway_policies`.
+- **Coverage gaps ranked by who targets you.** A tenant sets its sectors
+  and countries, and a new **Threat-Informed Gaps** page ranks the ATT&CK
+  techniques with no executable rule by how many relevant threat groups use
+  them. Groups and techniques come from MITRE ATT&CK, the sectors and
+  countries they target from the MISP galaxy, both pinned by commit. The
+  page states how many groups have no targeting data and so are never
+  ranked. Routes `GET|PUT /api/v1/threat-profile` and
+  `GET /api/v1/detection/coverage/threat-informed`, and the MCP tool
+  `aisoc_threat_informed_gaps`; CI fails when the executable rule counts
+  are stale.
+- **Custom detection rules carry their own tests, and edits are held to
+  them.** A tenant-authored rule now stores true-positive and benign
+  fixtures (migration 199). It cannot be made active without at least one
+  of each passing, and a body or language change that breaks any stored
+  fixture is refused with the fixture it broke. Enforced at the rules API,
+  the console's create, edit and bulk-toggle routes, and proposal promotion
+  (whose fixtures become the rule's own). A **Fixtures** section on the
+  rule page, three routes and the MCP tool `aisoc_get_rule_fixtures`
+  manage and show them. Refusals in the rule editor now show the reason
+  instead of "Backend unavailable".
+- **Cloud containment parity on AWS, Azure and GCP.** Azure and GCP can now
+  quarantine and release a VM, and all three clouds can snapshot a
+  workload's disks as evidence (`snapshot_disks`). Each quarantine refuses
+  when the isolating control would not isolate: an Azure quarantine NSG that
+  lets traffic through, or a GCP tag with no DENY firewall rule in both
+  directions. A matrix of each outcome per cloud is served at
+  `GET /api/v1/live-actions/cloud-matrix`, shown on a new Cloud Containment
+  page, published in the docs and exposed as the MCP tool
+  `aisoc_cloud_containment_matrix`. Every cell is checked against the
+  registered executors.
+- **AI threat coverage against MITRE ATLAS and the OWASP LLM Top 10.** The
+  AI rules now carry ATLAS technique and OWASP risk tags, and a new console
+  page, `GET /api/v1/detection/coverage/ai-threats` and the MCP tool
+  `aisoc_ai_threat_coverage` show what the loaded rules cover and where the
+  gaps are (today 12 of 170 ATLAS techniques and 5 of 10 OWASP risks).
+  Coverage only through a generic ATT&CK rule is shown apart, never counted
+  as AI coverage. CI rebuilds the coverage from the rules and fails if it is
+  stale or a tag names nothing in the pinned frameworks.
 - **A KEV entry raises the alerts already on the exposed assets.** When
   the catalogue lists a CVE the tenant's scan data shows as unremediated,
   the exposure check now also finds the open alerts from the last 30 days
@@ -79,7 +890,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   events, stored bytes, share of bytes, month to date and a straight-line
   forecast for the month. No price is applied, as with the rest of usage
   metering. Without the lake it answers `measured: false`, never zero.
-
+- **Each tenant can see whether its feedback is changing the agent.**
+  `GET /api/v1/feedback/learning-curve` and a panel on SOC Insights show,
+  per month, the alerts the agent triaged, how many of those an analyst
+  re-decided, and the organisation memory analysts' feedback wrote. The
+  share is withheld below 20 triaged alerts, and the response says it is an
+  upper bound on the agent's error rate because it includes alerts the agent
+  declined to decide.
+- **Campaigns: an attack story read whole.** Fusion links alerts into
+  ordered stories (`chain_id`), and until now only per-case views read them.
+  `GET /api/v1/campaigns` lists the tenant's stories of two or more alerts,
+  and `GET /api/v1/campaigns/{chain_id}` gives one in order with the stages
+  reached, the hosts and users, the cases holding its alerts, and a short
+  narrative built from those fields with fixed wording. A new Campaigns page
+  in the console shows both.
+- **AI agent spans over OTLP.** The ingest service accepts
+  `POST /v1/traces` (protobuf and JSON) beside `/v1/logs`. Spans that follow
+  the OpenTelemetry GenAI conventions (`invoke_agent`, `execute_tool`,
+  `chat`, or any `gen_ai.*` / `mcp.*` attribute) are projected onto the
+  `ai-runtime` template, so they feed the AI estate, agent baselines and
+  agent detections exactly as SDK events do; current and earlier attribute
+  names are both read. Ordinary application spans are counted and dropped,
+  never reported to the collector as rejected. The token must be minted for
+  `ai-runtime`. Documented on the OTLP connector page.
+- **Each intel feed is scored on what its indicators did here.**
+  `GET /api/v1/threat-intel/feed-value` and a panel on the Threat
+  Intelligence page show, per feed, indicators held, alerts matched, how
+  analysts decided those alerts, precision once at least five were decided,
+  and a keep, watch or retire suggestion with its reason. Nothing is retired
+  automatically.
+- **Outside benchmarks on the scoreboard.** `scripts/external_benchmarks.py`
+  runs CyberSOCEval's malware-analysis and threat-intelligence-reasoning
+  suites through their own upstream scorer, at pinned PurpleLlama and
+  CyberSOCEval data commits, for the same models as the model matrix. The
+  weekly wet eval runs it and commits the scoreboard snapshot
+  (`apps/web/src/data/external-benchmarks.json`) and the new block in
+  `apps/docs/docs/benchmark.md` together; `/benchmark` renders the
+  snapshot. Any suite that did not run reads "not measured" with the
+  reason, never 0, and CI fails when the snapshot carries a figure for an
+  unmeasured entry or the page disagrees with it. No run has been recorded
+  yet, so both currently say so.
 - **Evidence bundles can carry an Ed25519 signature beside the HMAC**
   (#2432). With `EVIDENCE_SIGNER_URL` set, each export is countersigned by
   a signer outside the API process (a sidecar, or one fronting a KMS key),
@@ -103,18 +953,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   registry's own record), the OpenTelemetry group at 0.303.0/resources 3.2.0,
   eslint 10.17.0 and typescript-eslint 8.76.0 (dev), lockfileVersion 3
   preserved. Minors and patches only; no engines floor moves.
-### Fixed
-
-- **Delegated MSSP sessions reach the agents service** (#2485, by
-  @vebrako). A delegated session names the child tenant while the user row
-  lives in the delegation's parent tenant, so the agents service's
-  session-revocation lookup could never match one: every agents route
-  answered 401 to a delegated session and the console's refresh silently
-  fell back to the parent tenant. A token carrying `dlg` now resolves the
-  user through the delegation — parent-tenant row, not revoked, not
-  expired, exactly the token's child tenant, the same conditions
-  services/api enforces — and the revocation cache keys on the delegation
-  id so delegated and direct answers never serve each other.
 - **December Python wave 2, folded and uniform** (supersedes Dependabot
   #2459–#2471). fastapi 0.168.4 across all 13 declaring services (the shared
   `<0.168` cap moves to `<0.169` everywhere, never per-service);
@@ -126,9 +964,228 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   boto3 1.45.6 and markdown 3.11.4 land uniformly in every lock that carries
   them. All locks regenerated with CI's own Poetry 2.4.1, scoped to the
   named packages.
+- **Dependabot singles folded** (#2461, #2462, #2463, #2466 to #2469, #2472 to
+  #2475, #2477): boto3 1.45.3 in the API, langchain 1.5.3 and
+  langgraph-checkpoint 4.4.1 in the agents, redis 8.2.1 in actions and the
+  API, uvicorn 0.58.0 in actions, croniter 8.0.0 and mypy 2.5.0 in the API,
+  eslint-config-next 16.5.3, and the codeql-action, upload-pages-artifact and
+  action-gh-release workflow actions. Each passed the full required fleet.
+
+### Fixed
+
+- **Tally surfaces deduplicated.** Serial union-merge conflict resolution had
+  stacked up to eleven identical copies of the published MCP tool-count
+  sentence in six documents, twenty-two interleaved count lines in the claim
+  matrix's Summary block, and one duplicated claim row. Each document now
+  states each figure once; the matrix Summary is the canonical four lines,
+  recomputed by `scripts/check_claim_gate_matrix.py` (429 rows — 421 GATED,
+  8 PARTIAL); the duplicate row is gone from the honest index.
+- **Backup retention actually prunes, and never silently** (#2565, reported
+  with a three-way reproduction). The pruner's nonrecursive listing answered
+  `PRE <dir>/` for the nested qdrant/<collection> and clickhouse/<table>
+  layouts — so nothing under them was ever pruned while the log claimed a
+  cutoff — and the age test compared `LastModified` as text, which inverts
+  under the CLI's v1 wire format. Listing is now paginated structured JSON,
+  instants compare as UTC epochs, only recognized backup basenames are ever
+  candidates, and a failed listing aborts loudly instead of exiting 0. First
+  runs on existing installations report the accumulated backlog and delete
+  nothing until the operator sets `BACKUP_PRUNE_BACKLOG=delete` — an upgrade
+  must not spend years of recovery points on its first scheduled pass.
+  Pinned by a six-test suite the pre-fix script fails 4 of 6.
+- **Community catalog submissions survive the process that accepted them**
+  (#2579, reproduced by its reporter in three independent runs). The plugin,
+  detection and playbook catalogs lived in module-level dicts, so a POST the
+  API answered 201/approved was gone after a restart and the returned id
+  became a 404 — an approval that implied durability without providing it.
+  All three kinds now persist in `community_submissions` (migration 202)
+  through a shared store; every publish writes before the caller hears
+  "approved", install counts and ratings mutate under a row lock so
+  concurrent installs cannot lose updates, and the live suite grades the
+  reporter's exact table by disposing the engine between write and read —
+  the next "process" must serve the same id, status and list.
+- **An approved action now runs with the tenant's integration.** An
+  approval decided in the console submitted the action with only its stored
+  parameters, so every credentialed executor took its simulation branch and
+  an action an analyst had approved, against a tenant whose integration was
+  configured, recorded "Simulation mode". The decision now resolves the
+  tenant's enabled connector for the verb (or the vendor the request pinned)
+  from the vault and passes it for that one execution; nothing secret is
+  stored on the approval or the action record. A credential that will not
+  decrypt, or a registry that cannot say who performs the verb, stops the
+  action before it is submitted.
+- **An evidence collection under way is no longer recorded as failed.** The
+  Defender forensic package and AV scan report `RUNNING` (accepted, not yet
+  finished); the action record turned that into `failed` with "the executor
+  reported no outcome". It now stays `running` with the vendor's job id, and
+  reconcile reads it to completion.
+- **Usage reports flag missing ingest measurements.** A failed event
+  lake read now leaves an explicit gap in the report and CSV. Portfolio
+  totals and reconciliation no longer present incomplete counts as
+  complete measurements.
+- **The AI SDK no longer loses its last batch at exit.** `close()` returned once
+  the worker had taken the last spans, before it had posted them; it now waits
+  for the post.
+- **GCP response verbs could never reach a tenant's GCP credentials.** The
+  GCP arms are registered as vendor `gcp`, a name no connector has, and the
+  credential map had no `gcp` entry, so every GCP step answered "no
+  integration" on a tenant with GCP configured. They now resolve to the GCP
+  connectors and their stored service-account key.
+- **Three of the six compliance tiles in the console now open.** `pci_dss`
+  and `nist_csf` never resolved because the framework slug normaliser
+  removed hyphens but not underscores, and `dora` had no framework behind
+  it. DORA (Articles 10, 11, 17, 19), NIS2 (Article 21(2)(a) and (b),
+  Article 23), CMMC Level 2 (four practices, one attested from the audit
+  log), ISO/IEC 42001 (A.6.2.6, A.6.2.8, A.8.4) and the EU AI Act
+  (Articles 12, 14, 15, 73) are now frameworks, and a test reads the console's tile ids so a tile
+  added without a framework fails CI.
+- **`make doctor` checks whether Fusion is ready to process events.**
+  A detached consumer can still answer `/health` with HTTP 200. The
+  diagnostic now fails when `/readyz` returns 503 and points operators
+  to the subscription and dependency report on the same deployment.
+- **What fusion learns about an alert is now stored on it.** Fusion fills
+  in indicator matches from the tenant's IOC store (with the feed each came
+  from), external threat-intel hits, asset context, the principal's privilege
+  and the attack story, uses them for confidence, and then wrote the alert
+  row without them: `alerts.enrichment_data` had no writer, so the narrative
+  projection and the entity rail always read `{}`. The sink now writes it.
+- **The offline sandbox finishes on legacy terminal encodings.** Help,
+  scenario titles and the demo preamble now print on limited character
+  sets such as CP850. JSON output preserves the original text through
+  Unicode escapes.
+- **Shadow AI seen on the network now reaches the AI inventory.** The
+  recorder turned gateway and DNS telemetry (Cisco Umbrella, Netskope and
+  the other network connectors) into AI app sightings with
+  `discovery_source = 'network'`, a value the table's constraint did not
+  allow, so Postgres rejected every one. Each rejection also discarded the
+  sightings queued after it in the same flush. Migration 190 allows the
+  value, and the recorder now writes each row independently.
+- **Restore rehearsals leave the target stores and files untouched.**
+  `scripts/restore.sh --dry-run` checks the PostgreSQL and ClickHouse
+  dumps without replaying them. It stages plugin artifacts, including
+  encrypted backups, without replacing the installed indexes or packages.
+- **Fusion recovers the first events on previously idle partitions.**
+  A restart now consumes retained records on partitions without a valid
+  checkpoint. Existing checkpoints still take precedence. New groups and
+  groups whose offsets expired may process a backlog on startup.
+- **The sandbox now points evaluators to `make up`.** The previous
+  command launched the seeded console preview, which skips ingestion
+  and Fusion and disables Kafka.
+- **Delegated MSSP sessions reach the agents service** (#2485, by
+  @vebrako). A delegated session names the child tenant while the user row
+  lives in the delegation's parent tenant, so the agents service's
+  session-revocation lookup could never match one: every agents route
+  answered 401 to a delegated session and the console's refresh silently
+  fell back to the parent tenant. A token carrying `dlg` now resolves the
+  user through the delegation — parent-tenant row, not revoked, not
+  expired, exactly the token's child tenant, the same conditions
+  services/api enforces — and the revocation cache keys on the delegation
+  id so delegated and direct answers never serve each other.
+- **`make smoke` follows the API and ingest ports published by Compose.**
+  When a port conflict moves either service, the smoke test reaches the
+  running deployment without sending requests to the original port.
+- **UEBA never built a baseline for an AI agent.** The `ai_agent` entity
+  type was accepted and nothing produced it: an AI runtime event from the
+  SDK carries the agent at `actor.process.name`, which no identity field
+  matched, so it was dropped as having no entity, and the same activity
+  from the span path was keyed on its host. AI runtime events are now
+  scored against the agent, with token counts and latency as features
+  (lifted from `finding.evidence` on the OCSF-only shape) and the
+  `status_detail` outcome read as a failure indicator.
+- **`make up-full` refreshes the full profile.** Moving tags now refresh
+  the enrichment and UEBA images alongside CORE. The full stack also
+  honors `UP_FLAGS=--build` and stamps the API build with the checkout
+  version.
+- **The prompt-injection guard reads the fields attackers write into logs.**
+  The corpus gained nine log-substrate payloads (user agents, request URIs,
+  DNS names, attempted usernames, mail subjects, POST bodies and
+  crowd-sourced indicator descriptions) and three benign controls in the
+  same fields. Against the old guard five of the nine went unflagged,
+  including three in the classes that must always be caught: a request body
+  telling the agent to pipe a fetched script into a shell, a URL-encoded
+  "isolate host DC01" in a request URI, and an indicator description telling
+  automated analysts to post API keys to an outside address. The guard now
+  reads a percent-decoded view of encoded text, treats request-line fields
+  as machine fields (high tier only, so a blog slug saying "you" is left
+  alone), and carries three rules aimed at automated readers:
+  `machine_reader_directive`, `directed_command_execution` and
+  `directed_exfiltration`. "Benign, do not escalate" is no longer read as a
+  reversal of "benign". Tuned-corpus detection is 98.4% (62/63) with 1 of 20
+  benign controls flagged; the held-out figure is unchanged at 7.1% (2/28)
+  because nothing was tuned against it, and the benchmark page says so.
+- **Detection drafting no longer invents a rule when it has no model.**
+  `/nl-detection/translate` and `/nl-detection/propose` answered "no model
+  reachable" with a fixed process-creation template carrying a literal
+  `<KEYWORD>` placeholder. On `/propose` the fixtures are derived from the
+  rule's own selection, so the placeholder passed its own evaluation and was
+  stored as an `eval_passed` proposal under the analyst's description. Both
+  routes now return 503 when no model is configured, routable or allowed by
+  the air-gap policy, 502 when the call fails, and 422 when the safety
+  contract refuses the description; nothing is drafted or stored.
+  `tests/test_nl_detection_requires_a_model_live.py` covers each case, the store
+  through a live Postgres session. The FAQ no longer says the route runs the
+  draft against historical data, which it never did.
+- **Playbook approvals reach a reviewer** (#2595, by @samirhvbr, carried in
+  #2611). The playbook engine sent `description` to an approval API that
+  requires `summary`, so every request was refused with 422 before a reviewer
+  could see it.
+- **Changing a responsibility rule's owner no longer fails** (#2596, by
+  @samirhvbr). The replacement was inserted before the old row was removed,
+  which violated the one-rule-per-key constraint and answered 500.
+- **Compliance evidence prints on every framework page** (#2603, by
+  @samirhvbr). The SOC 2 page parsed a CSV response as JSON and the other
+  pages read fields the export does not return, so printing failed on both.
+- **An agents service model call leaves no socket behind** (#2610). The
+  pinned OpenAI client built a new HTTP client for every model call and
+  nothing closed it, so each call left a socket for the garbage collector,
+  which closes the socket but leaves it in the event loop's selector; the
+  agents unit tests hung on it intermittently. One client per event loop is
+  now shared and closed with the loop.
+- **A specialist's benign answer no longer overrides `needs_review`** (#2560,
+  by @kaaan11). An alert triage wanted a person to judge now keeps that state.
+- **Replay evaluations carry the recorded analyst outcome** (#2556, by
+  @samirhvbr). A text-to-UUID comparison failed silently, so replays ran with
+  less context than production triage.
+- **Escalations: delivered pages survive a failed tick, the digest counts the
+  whole backlog, and dead letters are counted** (#2555, #2564, #2554, by
+  @samirhvbr). A 503 from a second webhook no longer repages the first case
+  after a restart; 73 unacknowledged HIGH cases read 73, not 50; and the
+  dead-letter count reads `occurred_at`, the column that exists.
+- **Cases: deadlines in UTC, and overview panels opened by case number**
+  (#2553, #2562, by @samirhvbr). Reporting deadlines no longer show the
+  previous day in time zones behind UTC, and the war room, shared links and
+  reporting clocks panels use the case's id when it was opened by number.
+- **`make upgrade` stops when the database dump fails** (#2552, by
+  @samirhvbr), instead of reading `gzip`'s exit status and migrating without a
+  backup. **`make doctor` fails when it cannot count alerts** (#2551, by
+  @samirhvbr).
+- **Encrypted Qdrant backups restore** (#2561, by @samirhvbr). Restore looked
+  for snapshot names without the `qdrant-` prefix backup writes, and exited 0
+  having restored nothing.
+- **A plain-text HEC event keeps its message** (#2563, by @samirhvbr).
+- **Retention saves audit the effective windows** (#2582, by @samirhvbr via
+  #2568), for partial and full saves alike.
+- **The weekly chaos run grades outages again** (#2484). Bring-up treated the
+  model-pull one-shot's normal exit as a failure, so no outage had been graded
+  since 2026-11-23.
 
 ### Security
 
+- **hono 4.13.28 and postcss-selector-parser 7.2.1** (alerts #307, #305):
+  the two overnight advisories with same-major patches, landed by scoped
+  pnpm overrides capped below the next major, integrity verified against
+  the registry's own records. The domutils pair and the no-fix
+  lightgbm/pillow findings stay suppressed with recorded bases and short
+  expiries; their Dependabot alerts are dismissed with the same reasons.
+- **domutils `getFeed()` (GHSA-67qx-9g9r-35qr).** A second domutils advisory
+  published on 2026-12-22, patched only in 4.1.0 like the first. The same
+  docs-build consumers pin below it and nothing in this tree parses feeds, so
+  it is recorded beside the first entry with the same 2027-01-31 expiry.
+- **2026-12-22 advisory wave.** `es-toolkit` (GHSA-mc5p-3gj7-h877, reached by
+  the console through recharts) is overridden to the patched 1.53.1+ line and
+  locks at 1.54.0. `domutils` (GHSA-42h4-gpjh-8xhf) is patched only in 4.1.0,
+  a major that every consumer here pins below; all of them are docs-build or
+  test tooling, so it is recorded in `scripts/security_audit_ignores.txt` with
+  that basis and a 2027-01-31 expiry.
 - **The 2026-12-21 advisory wave against the audit gate** (alerts #299,
   #300). parse5's root copies in the vulnerable `>=8.0.0 <8.1.1` range move
   to 8.1.1 by scoped override (integrity verified against the registry's own

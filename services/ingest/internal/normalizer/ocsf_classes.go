@@ -223,6 +223,11 @@ var connectorOCSFClass = map[string]connectorClass{
 	// detections), so 2001 is what promotes it at all; 4001 would archive
 	// every one of them to the lake and alert on none.
 	"vectra_ai": {classUID: classSecurityFinding},
+	// crowdsec reads /v1/alerts from the Local API: each record is a
+	// behaviour scenario the Security Engine already matched on a protected
+	// host, usually with the remediation it took attached. A detection, not a
+	// flow or a log line, so 2001.
+	"crowdsec": {classUID: classSecurityFinding},
 	// sophos_central reads /siem/v1/alerts, the alert half of the SIEM
 	// Integration API and not /siem/v1/events: every record is an alert
 	// Sophos itself raised against a device — a threat, a blocked exploit, a
@@ -231,6 +236,10 @@ var connectorOCSFClass = map[string]connectorClass{
 	// with a decision instead of raising the count of connectors on the
 	// generic mapping.
 	"sophos_central": {classUID: classSecurityFinding},
+	// acronis_cyber_protect reads the Alert Manager: every record is an alert
+	// Acronis raised for a customer's workload (an EDR incident, malware, a
+	// protection failure), so it is a finding.
+	"acronis_cyber_protect": {classUID: classSecurityFinding},
 	// cisco_secure_endpoint reads /v1/events but returns only the events
 	// Cisco rates with a severity — detections, quarantines, exploit and
 	// behavioural protection, indicators of compromise, threat hunting
@@ -249,6 +258,11 @@ var connectorOCSFClass = map[string]connectorClass{
 	// ransomware canary, a malicious process — and undelivered reports are
 	// dropped in the connector, so what reaches ingest is a finding.
 	"huntress": {classUID: classSecurityFinding},
+	// velociraptor reads Server.Internal.Alerts: each row is an alert() call
+	// an artifact the deployment runs chose to raise (a monitoring artifact
+	// matching a mutant, a registry key, a process), and rows with no alert
+	// name are dropped in the connector, so what reaches ingest is a finding.
+	"velociraptor": {classUID: classSecurityFinding},
 	// eset_protect reads the ESET Connect /v1/detections list: every record
 	// is a detection ESET's endpoint protection raised on a device — an
 	// antivirus or HIPS hit, a blocked network intrusion, an ESET Inspect
@@ -378,6 +392,8 @@ var connectorOCSFClass = map[string]connectorClass{
 	"bamboohr":         {genericReason: "HR context, not events: fetch_alerts returns nothing and the scheduler writes workforce_members", contextOnly: true},
 	"rippling":         {genericReason: "HR context, not events: fetch_alerts returns nothing and the scheduler writes workforce_members", contextOnly: true},
 	"microsoft_intune": {genericReason: "MDM device context, not events: fetch_alerts returns nothing and the scheduler writes workforce_devices", contextOnly: true},
+	"jamf_pro":         {genericReason: "MDM device context, not events: fetch_alerts returns nothing and the scheduler writes workforce_devices", contextOnly: true},
+	"data_lake":        {genericReason: "Federated search only: queries run in place in the customer's lake and fetch_alerts returns nothing", contextOnly: true},
 
 	"crowdstrike":      {genericReason: "EDR detections: already judged by the vendor"},
 	"sentinelone":      {genericReason: "EDR threats: already judged by the vendor"},

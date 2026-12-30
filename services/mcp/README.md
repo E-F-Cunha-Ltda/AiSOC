@@ -43,13 +43,51 @@ The scope each tool needs, as the API enforces it:
 |---|---|
 | `aisoc_list_alerts`, `aisoc_get_alert`, `aisoc_get_triage_verdict` | `alerts:read` |
 | `aisoc_list_cases`, `aisoc_get_case`, `aisoc_drill_targets`, `aisoc_list_investigations`, `aisoc_get_investigation`, `aisoc_replay_decision`, `aisoc_explain_step` | `cases:read` |
+| `aisoc_list_cases`, `aisoc_get_case`, `aisoc_case_shares`, `aisoc_list_investigations`, `aisoc_get_investigation`, `aisoc_replay_decision`, `aisoc_explain_step` | `cases:read` |
+| `aisoc_list_cases`, `aisoc_get_case`, `aisoc_list_investigations`, `aisoc_get_investigation`, `aisoc_replay_decision`, `aisoc_explain_step`, `aisoc_forensic_collection_plan`, `aisoc_list_forensic_collections`, `aisoc_read_forensic_collection` | `cases:read` |
+| `aisoc_list_cases`, `aisoc_get_case`, `aisoc_training_scores`, `aisoc_list_investigations`, `aisoc_get_investigation`, `aisoc_replay_decision`, `aisoc_explain_step` | `cases:read` |
+| `aisoc_list_alerts`, `aisoc_get_alert`, `aisoc_get_triage_verdict`, `aisoc_intel_actions` | `alerts:read` |
+| `aisoc_list_cases`, `aisoc_get_case`, `aisoc_list_investigations`, `aisoc_get_investigation`, `aisoc_replay_decision`, `aisoc_explain_step` | `cases:read` |
+| `aisoc_list_alerts`, `aisoc_get_alert`, `aisoc_get_triage_verdict`, `aisoc_rule_precision` | `alerts:read` |
+| `aisoc_list_cases`, `aisoc_get_case`, `aisoc_list_investigations`, `aisoc_get_investigation`, `aisoc_replay_decision`, `aisoc_explain_step` | `cases:read` |
+| `aisoc_list_cases`, `aisoc_get_case`, `aisoc_list_investigations`, `aisoc_get_investigation`, `aisoc_replay_decision`, `aisoc_explain_step`, `aisoc_agent_delegations` | `cases:read` |
 | `aisoc_query_detections`, `aisoc_get_detection_rule` | `rules:read` |
+| `aisoc_list_cases`, `aisoc_get_case`, `aisoc_list_investigations`, `aisoc_get_investigation`, `aisoc_replay_decision`, `aisoc_explain_step` | `cases:read` |
+| `aisoc_query_detections`, `aisoc_get_detection_rule`, `aisoc_executable_gap`, `aisoc_ai_threat_coverage` | `rules:read` |
+
+| `aisoc_list_cases`, `aisoc_get_case`, `aisoc_list_investigations`, `aisoc_get_investigation`, `aisoc_replay_decision`, `aisoc_explain_step` | `cases:read` |
+| `aisoc_query_detections`, `aisoc_get_detection_rule`, `aisoc_get_rule_fixtures` | `rules:read` |
+| `aisoc_list_cases`, `aisoc_get_case`, `aisoc_list_investigations`, `aisoc_get_investigation`, `aisoc_replay_decision`, `aisoc_explain_step` | `cases:read` |
+| `aisoc_query_detections`, `aisoc_get_detection_rule`, `aisoc_threat_informed_gaps`, `aisoc_list_rule_exceptions` | `rules:read` |
 | `aisoc_list_replay_reports`, `aisoc_get_replay_report` | `reports:read` |
 | `aisoc_list_actions` | `actions:read` |
+| `aisoc_aisoc_agents_observed` | `ai_estate:read` |
+| `aisoc_list_actions`, `aisoc_cloud_containment_matrix` | `actions:read` |
+| `aisoc_mcp_gateway_policies` | `ai_estate:read` |
 | `aisoc_preview_action` | `actions:execute` (dry-run only) |
 | `aisoc_lake_query` | `lake:query` |
+| `aisoc_host_inventory` | `lake:query` |
 | `aisoc_lake_schema` | `lake:read_schema` |
 | `aisoc_run_investigation` | `cases:write` |
+| `aisoc_scale_report` | `settings:read` |
+| `aisoc_security_lake_deliveries` | `settings:read` |
+| `aisoc_residency_posture` | `settings:read` |
+| `aisoc_list_expected_activity`, `aisoc_preview_expected_activity` | `settings:read` |
+| `aisoc_list_agentic_actors`, `aisoc_agentic_actor_alerts`, `aisoc_list_agentic_behaviours` | `alerts:read` |
+| `aisoc_agentic_framework_coverage` | `rules:read` |
+| `aisoc_agentic_decoys` | `alerts:read` |
+| `aisoc_agentic_containment` | `settings:read` |
+| `aisoc_agentic_actor_timeline` | `alerts:read` |
+| `aisoc_agentic_verdict` | `alerts:read` |
+| `aisoc_agentic_portfolio_clusters` | `alerts:read` (and membership of an operator organisation) |
+| `aisoc_agentic_briefing` | `alerts:read` |
+| `aisoc_agentic_maturity` | `alerts:read` |
+| `aisoc_agentic_exposure` | `alerts:read` |
+| `aisoc_shadow_apis` | `alerts:read` |
+| `aisoc_exposed_secrets` | `alerts:read` |
+| `aisoc_promote_agentic_actor_indicators` | `threat_intel:write` |
+| `aisoc_federated_search` | `connectors:read` |
+| `aisoc_archive_iceberg` | `settings:read` |
 
 ### Which launcher gets written
 
@@ -103,28 +141,68 @@ Print the resolved paths for your own machine with `node dist/index.js install -
 
 ## Tools exposed
 
-The server advertises **22 tools**. Discovery tools list things, deep-dive tools fetch one thing, the lake pair runs governed SELECTs over the warm tier, and the replay tools expose the agent's own reasoning.
 
-Every tool carries MCP behaviour annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), so a client that takes them seriously can decide what it may call without an operator vouching for each tool by name. **Seventeen of the eighteen are read-only.** The exception is `aisoc_run_investigation`, which starts an agent run, and it is annotated as such rather than being quietly marked read-only. No tool is annotated destructive, because none is.
+The server advertises **61 tools**. Discovery tools list things, deep-dive tools fetch one thing, the lake pair runs governed SELECTs over the warm tier, and the replay tools expose the agent's own reasoning.
+
+Every tool carries MCP behaviour annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), so a client that takes them seriously can decide what it may call without an operator vouching for each tool by name. **All but two are read-only.** The exceptions are `aisoc_run_investigation`, which starts an agent run, and `aisoc_promote_agentic_actor_indicators`, which adds indicator rows; both are annotated as such rather than being quietly marked read-only. No tool is annotated destructive, because none is.
 
 | Tool | Required arguments | Purpose |
 |---|---|---|
 | `aisoc_list_alerts` | — | Page through alerts with filters (severity, status, time range). |
 | `aisoc_list_cases` | — | Page through cases with filters (status, owner, priority). |
 | `aisoc_query_detections` | — | Search detection rules by name, MITRE technique, or tag. |
+| `aisoc_ai_threat_coverage` | — | MITRE ATLAS and OWASP LLM Top 10 coverage by loaded rules, with gaps; ATT&CK-only coverage reported apart. |
 | `aisoc_list_investigations` | — | Page through agent investigation runs. |
 | `aisoc_list_replay_reports` | — | Replay evaluations: runs that graded AiSOC triage against this tenant's own analysts' past decisions. |
 | `aisoc_list_actions` | — | Response actions this deployment can perform, and the vendor behind each. Listing one neither performs nor schedules it. |
+| `aisoc_cloud_containment_matrix` | — | The verb for each cloud response outcome on AWS, Azure and GCP, whether it is available here, and its approval and reversal. |
 | `aisoc_lake_schema` | — | Discover allowlisted tables and columns in the warm tier. Call this *before* `aisoc_lake_query` so the agent does not guess column names. |
 | `aisoc_get_alert` | `alert_id` | Full alert detail including enrichments and matched detections. |
+| `aisoc_scale_report` | (none) | The dated scale report from committed performance runs; not an SLO. |
+| `aisoc_executable_gap` | `source?` | Rules on disk versus rules the engine runs, per source, with the reasons the rest cannot run. |
+| `aisoc_intel_actions` | `limit?` | Password resets proposed for exposed credentials and takedown cases opened for brand impersonation, with their state. |
+| `aisoc_security_lake_deliveries` | `limit?` | Whether findings reach the tenant's Security Lake source, and each object written or failure. |
+| `aisoc_residency_posture` | `limit?` | The tenant's data region, where each destination sits against it, and refusals made to keep data in region. |
+| `aisoc_rule_precision` | `rule_id?` | Each rule's precision for this tenant beside the pooled figure across deployments. |
+| `aisoc_federated_search` | `free_text?`, `indicators?`, `since_seconds?`, `limit?` | One search across the tenant's SIEMs and data lakes, queried in place, with a verdict per source. |
+| `aisoc_archive_iceberg` | (none) | The archive as an Iceberg table: metadata location, months, rows, and how to read it. |
 | `aisoc_get_case` | `case_id` | Full case detail including timeline and linked alerts. |
 | `aisoc_drill_targets` | `limit?` | Techniques a purple-team drill should exercise first, from this tenant's incidents, alerts and external exposure. |
+| `aisoc_case_shares` | `case_id` | Outside responders the case is shared with: scopes, expiry, revocation, use count. Never a link or token. |
+| `aisoc_forensic_collection_plan` | `case_id`, `os?` | Velociraptor artifacts a collection on the case would gather, from its ATT&CK tactics, each with its reason. |
+| `aisoc_list_forensic_collections` | `case_id` | Collections requested on the case, their approval and whether they ran. |
+| `aisoc_read_forensic_collection` | `collection_id`, `limit?` | State of an approved collection and a bounded page of each artifact's rows. |
 | `aisoc_get_detection_rule` | `rule_id` | Inspect a single rule (logic, fixtures, false-positive notes). |
+| `aisoc_aisoc_agents_observed` | `limit?` | AiSOC's own agents as its AI runtime rules see them: agents seen, models and tools called, and the alerts raised on their calls. |
+| `aisoc_get_rule_fixtures` | `rule_id` | A custom rule's true-positive and benign fixtures and whether its saved body passes them. |
+| `aisoc_threat_informed_gaps` | `limit?`, `include_covered?` | ATT&CK techniques with no executable rule, ranked by the threat groups that target this tenant's sectors and countries. |
+| `aisoc_list_rule_exceptions` | `rule_id` | The tenant's exceptions on one detection rule, with each one's conditions, reason, author, expiry and suppressed count. |
+| `aisoc_list_expected_activity` | none | The duties triage checks findings against: actor, actions, targets, source networks and expiry. |
+| `aisoc_preview_expected_activity` | `alert_id` | What triage would record about one stored alert against the duties as they are now. A match never closes or downgrades an alert. |
+| `aisoc_host_inventory` | `hours`, `q`, `limit` | Hosts that sent telemetry whether or not they alerted, the collectors that relayed them, and registered hosts and collectors that are reporting, quiet, stale or silent. |
+| `aisoc_list_agentic_actors` | `hours`, `mode` | Sources whose requests show an AI attack agent's tempo, agentic first, with the signals behind each classification. |
+| `aisoc_agentic_actor_alerts` | `actor_key`, `hours` | Every alert one AI attack agent caused in the window, with its story, stage and whether the story moved at machine speed. |
+| `aisoc_list_agentic_behaviours` | `hours` | What agents did once in, by kind: web shell chains, tooling installs, callback rotation, first model-API calls and credential-and-privilege bursts. |
+| `aisoc_agentic_decoys` | `days` | Which important assets have a decoy beside them, and each decoy's touches, sources and fake wins. |
+| `aisoc_agentic_containment` | none | Whether each kind of agentic intrusion is contained off, in preview or live, with which actions, the authorised test windows that stand it down, and each live run's speed against the attacker's pace. Read-only: changing a policy or a test is an operator action. |
+| `aisoc_agentic_actor_timeline` | `actor_key`, `hours` | One AI attack agent's actions and our responses on one clock, with how fast it was contained and how far it got first. |
+| `aisoc_agentic_verdict` | `actor_key` or `alert_id`, `hours` | Is this an AI agent? The answer, its confidence, the evidence for and against, and what would change it. |
+| `aisoc_agentic_portfolio_clusters` | `hours`, `min_customers` | For an MSSP operator: one AI attack agent across your customers, in the order it reached them, and who it has not reached yet. |
+| `aisoc_agentic_briefing` | `days` | Executive briefing on AI attack agents: attacked, stopped and how fast, exposure, our own AI, and decisions, with a markdown rendering. |
+| `aisoc_agentic_maturity` | none | Readiness against AI attack agents across seven measured dimensions, each with evidence and the next step. |
+| `aisoc_agentic_exposure` | `limit` | Internet-facing assets ranked by what an AI attack agent gets from reaching them, with every point's reason, what the missing-login sweep last saw, and the latest attacker's-eye snapshot. |
+| `aisoc_shadow_apis` | `days` | API endpoints the event lake saw traffic on that the API inventory does not declare, with requests from AI agents and sensitive paths. |
+| `aisoc_exposed_secrets` | `org` | A GitHub organisation's open secret-scanning alerts, the ones an agent can reach first, and the verb that takes each away. Secrets are never sent. |
+| `aisoc_agentic_framework_coverage` | none | Each agent framework's documented ATT&CK techniques: covered, parent only, or gap. |
+| `aisoc_promote_agentic_actor_indicators` | `actor_key`, `hours` | Writes. Records the addresses one actor attacked from as indicators tagged `agentic-offensive-framework`. Additive and audited; blocks nothing. |
+| `aisoc_mcp_gateway_policies` | `agent_id?` | The MCP gateway's per-agent tool allow-lists, mode and injection blocking. An agent with no policy gets no tools. |
+| `aisoc_agent_delegations` | `case_id?`, `limit?` | Outside A2A agents registered with AiSOC and the tasks delegated to them, with state and answer. |
 | `aisoc_get_investigation` | `run_id` | Run summary (status, duration, agents involved, cost). |
+| `aisoc_training_scores` | `scope?` | Training-mode scenarios and attempts with scores and breakdowns; answers only once submitted. |
 | `aisoc_get_triage_verdict` | `alert_id` | What the agent decided about one alert: verdict, recommended actions, confidence with its rationale, and the analyst disposition. Says so explicitly when nothing has triaged it yet. |
 | `aisoc_get_replay_report` | `evaluation_id` | One replay report, served as stored rather than re-rendered. A withheld headline stays withheld. |
 | `aisoc_lake_query` | `sql` | Read-only SELECT against the warm tier. Per-tenant RLS, row caps, and the `lake:query` permission are enforced server-side. |
-| `aisoc_run_investigation` | `case_id` | Start the agent on a case and stream events back. The one tool here that is not read-only. |
+| `aisoc_run_investigation` | `case_id` | Start the agent on a case and stream events back. One of the two tools here that are not read-only. |
 | `aisoc_preview_action` | `capability` | Preview a response action: blast radius, reversibility, verification probe, approval tier. **Dry run only.** |
 | `aisoc_replay_decision` | `run_id` | Walk the agent ledger step by step (recon, forensic, responder, reporter). |
 | `aisoc_explain_step` | `run_id`, `step` | Prompt, response, and tool I/O for a single step. |
@@ -173,8 +251,8 @@ what rather than in plumbing:
 - **Every call is authorized by AiSOC before it runs.** The server posts to
   `POST /api/v1/mcp/tool-calls/authorize` and does what it is told. It fails
   **closed**: if the API cannot be reached, no tool runs.
-- **A tool that is not read-only needs a human.** `aisoc_run_investigation` is
-  the only one today. The first call creates an approval bound to those exact
+- **A tool that is not read-only needs a human.** `aisoc_run_investigation` and
+  `aisoc_promote_agentic_actor_indicators` are the two today. The first call creates an approval bound to those exact
   arguments and answers with its id; somebody other than the requester decides
   it at `POST /api/v1/mcp/approvals/{id}/decide`, and the approval is spent by
   the call it authorised.

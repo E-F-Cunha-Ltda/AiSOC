@@ -6,11 +6,12 @@
 > async coroutines, valid capabilities, secret fields marked `secret`).
 > Live-vendor sandbox smoke is a separate wave; this gates the contract.
 
-**98 / 98 connectors conform** to the runtime contract.
+**103 / 103 connectors conform** to the runtime contract.
 
 | connector | category | fields | vaulted | caps | test_connection | fetch_alerts | normalize |
 |-----------|----------|-------:|--------:|-----:|:---------------:|:------------:|:---------:|
 | abnormal_security | saas | 2 | 1 | 3 | ✅ | ✅ | ✅ |
+| acronis_cyber_protect | edr | 4 | 1 | 1 | ✅ | ✅ | ✅ |
 | ai_gateway | ai | 4 | 1 | 0 | ✅ | ✅ | ✅ |
 | auditd | edr | 3 | 0 | 2 | ✅ | ✅ | ✅ |
 | auth0 | iam | 3 | 1 | 3 | ✅ | ✅ | ✅ |
@@ -35,8 +36,10 @@
 | confluence_audit | saas | 3 | 1 | 2 | ✅ | ✅ | ✅ |
 | cortex_xdr | edr | 3 | 2 | 3 | ✅ | ✅ | ✅ |
 | cortex_xsiam | siem | 3 | 2 | 5 | ✅ | ✅ | ✅ |
+| crowdsec | network | 3 | 1 | 2 | ✅ | ✅ | ✅ |
 | crowdstrike | edr | 3 | 1 | 6 | ✅ | ✅ | ✅ |
 | darktrace | ndr | 4 | 2 | 3 | ✅ | ✅ | ✅ |
+| data_lake | siem | 16 | 3 | 1 | ✅ | ✅ | ✅ |
 | datadog | siem | 5 | 2 | 4 | ✅ | ✅ | ✅ |
 | datadog_cloud_siem | siem | 3 | 2 | 5 | ✅ | ✅ | ✅ |
 | devo | siem | 3 | 1 | 2 | ✅ | ✅ | ✅ |
@@ -58,6 +61,7 @@
 | greynoise | saas | 2 | 1 | 2 | ✅ | ✅ | ✅ |
 | huntress | edr | 2 | 2 | 1 | ✅ | ✅ | ✅ |
 | imperva | network | 3 | 1 | 3 | ✅ | ✅ | ✅ |
+| jamf_pro | mdm | 3 | 1 | 1 | ✅ | ✅ | — |
 | jira | saas | 3 | 1 | 3 | ✅ | ✅ | ✅ |
 | jumpcloud | iam | 1 | 1 | 2 | ✅ | ✅ | ✅ |
 | kubernetes_audit | cloud | 5 | 1 | 2 | ✅ | ✅ | ✅ |
@@ -86,7 +90,7 @@
 | sentinelone | edr | 3 | 1 | 6 | ✅ | ✅ | ✅ |
 | servicenow | saas | 3 | 1 | 3 | ✅ | ✅ | ✅ |
 | slack_audit | saas | 1 | 1 | 3 | ✅ | ✅ | ✅ |
-| snowflake | saas | 5 | 1 | 4 | ✅ | ✅ | ✅ |
+| snowflake | saas | 6 | 1 | 4 | ✅ | ✅ | ✅ |
 | snyk | vcs | 3 | 1 | 1 | ✅ | ✅ | ✅ |
 | sophos_central | edr | 3 | 1 | 1 | ✅ | ✅ | ✅ |
 | splunk | siem | 5 | 1 | 4 | ✅ | ✅ | ✅ |
@@ -102,6 +106,7 @@
 | trend_vision_one | edr | 2 | 1 | 5 | ✅ | ✅ | ✅ |
 | vault | iam | 4 | 1 | 2 | ✅ | ✅ | ✅ |
 | vectra_ai | ndr | 3 | 1 | 1 | ✅ | ✅ | ✅ |
+| velociraptor | edr | 5 | 1 | 3 | ✅ | ✅ | ✅ |
 | wazuh | siem | 7 | 1 | 5 | ✅ | ✅ | ✅ |
 | windows_event | edr | 3 | 1 | 3 | ✅ | ✅ | ✅ |
 | withsecure_elements | edr | 3 | 1 | 1 | ✅ | ✅ | ✅ |

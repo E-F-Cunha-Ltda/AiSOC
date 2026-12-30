@@ -92,6 +92,10 @@ PUBLIC_MODULES: dict[str, str] = {
 
 #: Individual public routes, each with the reason it is reachable anonymously.
 PUBLIC_ROUTES: dict[str, str] = {
+    "services/api/app/api/v1/endpoints/a2a.py::agent_card": (
+        "the A2A Agent Card: public by protocol, since a calling agent reads it to learn how to authenticate; "
+        "a static description of skills and the auth scheme, no tenant data and no caller input"
+    ),
     # -- service health, declared per service rather than in the shared module
     "services/actions/app/api/router.py::health": "liveness probe returning a static status document",
     "services/actions/app/main.py::health": "liveness probe returning a static status document",
@@ -192,6 +196,29 @@ PUBLIC_ROUTES: dict[str, str] = {
 #: Routes whose credential is verified inside the handler. ``(verifier, reason)``
 #: — the verifier must still be called or the exemption lapses.
 IN_BAND_CREDENTIAL_ROUTES: dict[str, tuple[str, str]] = {
+    "services/api/app/api/v1/endpoints/case_shares.py::read_shared_case": (
+        "resolve_share_token",
+        "the share link's token is the whole credential: resolve_share_token looks it up by SHA-256, refuses "
+        "expired and revoked grants, and answers every failure with one sentence, so the route is not an oracle "
+        "for which tokens existed. The recipient is an outside responder with no AiSOC account by design; every "
+        "use is audited under the granting tenant",
+    ),
+    "services/api/app/api/v1/endpoints/case_shares.py::comment_on_shared_case": (
+        "resolve_share_token",
+        "the same share-link token as read_shared_case, verified by resolve_share_token; commenting also needs "
+        "the grant's comment scope, and each comment is audited under the granting tenant",
+    ),
+    "services/api/app/api/v1/endpoints/community_precision.py::submit": (
+        "contributor_token_valid",
+        "the community precision collector is called by other deployments, which hold no session here: each presents "
+        "a bearer token the collector operator issued (AISOC_COMMUNITY_PRECISION_COLLECTOR_TOKENS), compared with "
+        "hmac.compare_digest; a collector with no tokens accepts nothing, and the route is 404 unless the collector is on",
+    ),
+    "services/api/app/api/v1/endpoints/community_precision.py::pooled": (
+        "contributor_token_valid",
+        "the pooled figures go only to a deployment holding a contributor token the collector operator issued, checked "
+        "in the handler with hmac.compare_digest; 404 unless this deployment runs the collector",
+    ),
     "services/agents/app/api/playbooks.py::answer_verification": (
         "resume_verification",
         "the signed answer link is the whole credential (depth 5.4): resume_verification recomputes the HMAC over "

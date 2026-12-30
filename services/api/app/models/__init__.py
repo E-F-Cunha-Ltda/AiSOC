@@ -1,6 +1,7 @@
 """ORM models package - imports all models for Alembic and SQLAlchemy."""
 
 from app.db.database import Base
+from app.models.a2a import A2aDelegation, A2aRemoteAgent
 from app.models.ai_asset import AiAsset
 from app.models.ai_chat_compliance import (
     AiChatAuditEvent,
@@ -15,9 +16,10 @@ from app.models.branding import OrgBrandAsset, OrgBranding
 from app.models.case import Case, CaseTask, CaseTimeline
 from app.models.case_resolution import CaseResolutionFacts, CaseResolutionPolicy
 from app.models.case_root_cause import CaseRootCauseCitation, CaseRootCauseRecord
+from app.models.case_share import CaseShare
 from app.models.connector import Connector
 from app.models.detection_proposal import DetectionEvalBaseline, DetectionRuleProposal
-from app.models.detection_rule import DetectionRule
+from app.models.detection_rule import DetectionRule, DetectionRuleFixture
 from app.models.easm import ExternalAsset, ExternalAssetDrift
 from app.models.identity_graph import AlertIdentityLink, IdentityEdge, IdentityNode
 from app.models.inbox import TenantInboxToken
@@ -40,6 +42,7 @@ from app.models.lake_archive import (
     LakeRehydration,
 )
 from app.models.llm_credential import TenantLlmCredential
+from app.models.mcp_gateway_policy import McpGatewayPolicy
 from app.models.mcp_server import McpServer
 from app.models.mssp import (
     MSSPDelegation,
@@ -79,9 +82,15 @@ from app.models.saved_view import SavedView
 from app.models.scim import ScimGroup, ScimGroupMember, ScimToken, ScimUser
 from app.models.tenant import ApiKey, Tenant, User
 from app.models.threat_intel import ThreatActor, ThreatIntelFeed, ThreatIntelIOC
+from app.models.training_attempt import TrainingAttempt
 
 __all__ = [
     "Base",
+    "CaseShare",
+    "McpGatewayPolicy",
+    "TrainingAttempt",
+    "A2aDelegation",
+    "A2aRemoteAgent",
     "Tenant",
     "User",
     "ApiKey",
@@ -99,6 +108,7 @@ __all__ = [
     "CaseTimeline",
     "Connector",
     "DetectionRule",
+    "DetectionRuleFixture",
     "DetectionRuleProposal",
     "DetectionEvalBaseline",
     "IdentityEdge",

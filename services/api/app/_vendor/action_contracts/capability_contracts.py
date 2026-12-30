@@ -64,6 +64,17 @@ CAPABILITY_CONTRACTS: dict[str, CapabilityContract] = {
         required_permission=_INVESTIGATE,
         note="Device record from the EDR: OS, agent version, last seen, containment state.",
     ),
+    "get_forensic_collection": CapabilityContract(
+        impact=ActionImpact.READ_ONLY,
+        approval=ApprovalRequirement.AUTOMATIC,
+        reversal=Reversal.NOT_APPLICABLE,
+        required_permission=_INVESTIGATE,
+        note=(
+            "State and a bounded page of results of a forensic collection "
+            "capture_forensics started. The collection was the governed step; "
+            "reading what it found changes nothing on the host."
+        ),
+    ),
     "get_detections": CapabilityContract(
         impact=ActionImpact.READ_ONLY,
         approval=ApprovalRequirement.AUTOMATIC,
@@ -1207,6 +1218,23 @@ _PHASE61_CONTRACTS: dict[str, CapabilityContract] = {
             "the only record of what to put back."
         ),
     ),
+    "snapshot_disks": CapabilityContract(
+        impact=ActionImpact.LOW,
+        approval=ApprovalRequirement.ANALYST,
+        reversal=Reversal.MANUAL_ONLY,
+        required_permission=_CONTAIN,
+        has_verification_probe=False,
+        verification_gap=_PROBE_GAP_NO_ACTION_TYPE,
+        note=(
+            "Snapshots every disk attached to one cloud workload, in the "
+            "workload's own account, tagged aisoc-evidence. The workload is "
+            "untouched, which is why the impact is LOW; analyst-gated on the "
+            "same reasoning as capture_forensics, because it copies a disk "
+            "that may hold personal data and the copies cost money until "
+            "someone deletes them. No reverse verb: deleting evidence is a "
+            "decision for a person, not a rollback."
+        ),
+    ),
     "release_instance": CapabilityContract(
         impact=ActionImpact.MODERATE,
         approval=ApprovalRequirement.ANALYST,
@@ -1399,6 +1427,69 @@ _PHASE75_CONTRACTS: dict[str, CapabilityContract] = {
 }
 
 CAPABILITY_CONTRACTS.update(_PHASE75_CONTRACTS)
+
+#: Edge rules for AI attack agents. An agent rotates its addresses within
+#: minutes and keeps its client, so the edge blocks the client's TLS
+#: fingerprint; and a path it is exploiting can be closed at the edge before a
+#: fix ships. Both are custom rules on the zone, made by the executor and read
+#: back from the zone before success is reported.
+_EDGE_RULE_GAP = (
+    "The executor reads the rule back from the zone's custom-rules entry point "
+    "and reports verified or failed itself. PostActionVerifier is keyed on "
+    "ActionType and this capability has none, so there is no separate "
+    "post-action probe; that is why it is analyst-approved at any confidence."
+)
+
+_EDGE_RULE_CONTRACTS: dict[str, CapabilityContract] = {
+    "block_fingerprint": CapabilityContract(
+        impact=ActionImpact.HIGH,
+        approval=ApprovalRequirement.ANALYST,
+        reversal=Reversal.PLATFORM,
+        reverse_capability="allow_fingerprint",
+        required_permission=_NETWORK,
+        has_verification_probe=False,
+        verification_gap=_EDGE_RULE_GAP,
+        note=(
+            "A JA3 or JA4 fingerprint names a client build, not one actor. A "
+            "fingerprint shared by a common browser or library blocks every user "
+            "of it, which is why a fingerprint seen from people is never offered."
+        ),
+    ),
+    "allow_fingerprint": CapabilityContract(
+        impact=ActionImpact.MODERATE,
+        approval=ApprovalRequirement.ANALYST,
+        reversal=Reversal.PLATFORM,
+        reverse_capability="block_fingerprint",
+        required_permission=_NETWORK,
+        has_verification_probe=False,
+        verification_gap=_EDGE_RULE_GAP,
+        note="Removing a block is a security decision, so it is not automatic.",
+    ),
+    "virtual_patch": CapabilityContract(
+        impact=ActionImpact.HIGH,
+        approval=ApprovalRequirement.ANALYST,
+        reversal=Reversal.PLATFORM,
+        reverse_capability="remove_virtual_patch",
+        required_permission=_NETWORK,
+        has_verification_probe=False,
+        verification_gap=_EDGE_RULE_GAP,
+        note=(
+            "Closes a path on one host for everyone, legitimate users included, until it is removed. It buys time for a fix; it is not one."
+        ),
+    ),
+    "remove_virtual_patch": CapabilityContract(
+        impact=ActionImpact.MODERATE,
+        approval=ApprovalRequirement.ANALYST,
+        reversal=Reversal.PLATFORM,
+        reverse_capability="virtual_patch",
+        required_permission=_NETWORK,
+        has_verification_probe=False,
+        verification_gap=_EDGE_RULE_GAP,
+        note="Reopens a path that was closed because it was being exploited.",
+    ),
+}
+
+CAPABILITY_CONTRACTS.update(_EDGE_RULE_CONTRACTS)
 
 
 def apply_contract(cls: type) -> type:

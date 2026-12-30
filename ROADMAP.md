@@ -38,7 +38,7 @@ A proof-first, security-first program to make every README claim gate-backed, cl
 
 **Program status:** all 13 hardening phases (0–12) are landed. Building on them, the **Fully-Operational AI-SOC roadmap** (Phases A1–E1) is now complete — it wired the three end-to-end paths the reality audit found unwired and pushed the platform to competitive parity + beyond:
 
-- **Phase A (SIEM foundation):** A1 ClickHouse lake writer · A2 live detection-evaluation worker (3368 executable rules on the stream) · A3 default-on one-command deploy (connectors + graph on) · A4 UEBA behavioral-model fusion.
+- **Phase A (SIEM foundation):** A1 ClickHouse lake writer · A2 live detection-evaluation worker (3525 executable rules on the stream) · A3 default-on one-command deploy (connectors + graph on) · A4 UEBA behavioral-model fusion.
 - **Phase B (SOAR foundation):** B1 auto-triage worker (copilot default) · B2 credential resolver + `decide()`-governed live dispatch + 10 vendor adapters · B3 real rollback + post-action verification + durable approval-SLA timers · B4 Business Context Rules in the hot path.
 - **Phase C (parity differentiators):** C1 Advanced Data Explorer · C2 Effective-Permissions live posture loader · C3 autopilot/copilot posture scorecard · C4 fuse-time attack-chain auto-grouping.
 - **Phase D (breadth):** D1 eight connectors (QRadar/Exabeam/Securonix/Devo/Netskope/Windows-Sysmon/Zeek-Suricata/syslog-CEF) · D2 AI/LLM-usage audit connector + `llm-*` detections + hot/cold lake tiering · D3 live-vendor mock-server smoke.
@@ -483,7 +483,7 @@ Terraform skeleton equivalent to the existing AWS module.
       off `auditd_key` for sudoers / SSH / kernel-module / systemd
       tampering. 444-test full connectors suite green (excluding
       `test_scheduler.py` which needs the `apscheduler` dev dep).
-- [x] Connector registry now declares **98 first-party connectors**;
+- [x] Connector registry now declares **103 first-party connectors**;
       `pnpm marketplace:sync` rebuilt `marketplace/index.json` +
       `apps/web/public/marketplace/index.json`.
 
@@ -842,7 +842,7 @@ threat-intelligence feed, its vector store and a local model moved into it.
 
 Re-measured rather than restated: CORE is 16 long-running services plus a
 one-shot model pull and `full` is 22; resident memory for the whole stack went
-1.72 GiB → 4.84 GiB. A fresh `make up` now holds 1,723 real CISA KEV entries
+1.72 GiB → 4.84 GiB. A fresh `make up` now holds 430,723 real CISA KEV entries
 within a minute of boot with no credentials, and runs triage against a bundled
 3B model — which returned usable triage output **44 times in 50 before its reply
 was constrained to a JSON object, and 50 of 50 after**, the remainder falling

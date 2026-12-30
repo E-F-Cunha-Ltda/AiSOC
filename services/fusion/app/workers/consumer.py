@@ -27,6 +27,8 @@ from aiokafka.errors import (
 from app.core.config import settings
 from app.core.kafka_security import kafka_client_kwargs
 from app.models.alert import AlertSeverity, FusionDecision, RawAlert
+from app.services.agentic_behaviours import build_alert as agentic_behaviour_alert
+from app.services.agentic_tempo import build_alert as agentic_tempo_alert
 from app.services.ai_asset_recorder import AiAssetRecorder
 from app.services.alert_outbox import AlertNotificationOutbox, NotificationRelay
 from app.services.alert_sink import AlertSink, PersistOutcome, PersistResult
@@ -95,6 +97,63 @@ _METRICS = {
     # telemetry is arriving, which is a different page.
     "events": 0,
 }
+
+
+def shadow_ai_alert(notice: dict[str, Any]) -> RawAlert:
+    """The triage alert for a newly seen, unreviewed AI asset.
+
+    High from 75 up, medium below: the recorder only reports from 50, where a
+    real risk factor is already present.
+    """
+    score = int(notice["risk_score"])
+    reasons = "\n".join(f"- {r}" for r in notice.get("risk_reasons") or [])
+    who = f", used by {notice['principal']}" if notice.get("principal") else ", with no person linked"
+    return RawAlert(
+        tenant_id=UUID(notice["tenant_id"]),
+        source="ai_inventory",
+        title=f"Unreviewed AI asset: {notice['display_name']} ({notice['kind'].replace('_', ' ')}, risk {score})",
+        description=(
+            f"A {notice['kind'].replace('_', ' ')} nobody has reviewed appeared in the AI inventory: "
+            f"{notice['display_name']!r} (vendor {notice['vendor'] or 'unknown'}, id {notice['external_id']}{who}), "
+            f"seen via {notice['discovery_source']}. Why it scores {score}:\n{reasons}\n\n"
+            "Approve or refuse it in the AI estate. A refused asset that keeps running raises its own alert."
+        ),
+        severity=AlertSeverity.HIGH if score >= 75 else AlertSeverity.MEDIUM,
+        raw_event={"ai_asset": dict(notice), "sanctioned": None},
+    )
+
+
+def describe_mcp_drift(findings: list[dict[str, Any]]) -> tuple[str, list[str]]:
+    """The severity and the lines of one MCP manifest drift alert.
+
+    High when the drift is the attack itself: instruction-shaped text or
+    hidden characters in a tool's description or input schema, or a tool
+    name another of the tenant's servers already provides (a poisoned server
+    taking calls meant for a trusted one). Medium for drift that is a
+    question: a changed description, schema or annotation, or a new
+    state-changing tool on a server somebody may have sanctioned.
+    """
+    kinds = {f.get("kind") for f in findings}
+    level = "high" if kinds & {"instruction_shaped_description", "tool_name_shadowing"} else "medium"
+    lines = []
+    for f in findings[:10]:
+        if f["kind"] == "instruction_shaped_description":
+            where = " and ".join(
+                "its input schema" if w == "input_schema" else "its description" for w in f.get("flagged_in") or ["description"]
+            )
+            lines.append(
+                f'- tool {f["tool"]!r}: instruction-shaped text in {where} ({", ".join(f.get("patterns") or [])}): "{f.get("snippet", "")}"'
+            )
+        elif f["kind"] == "new_state_changing_tool":
+            lines.append(f"- new state-changing tool appeared: {f['tool']!r}")
+        elif f["kind"] == "tool_name_shadowing":
+            lines.append(
+                f"- tool {f['tool']!r} is also provided by {', '.join(f.get('other_servers') or [])}: "
+                "calls meant for one can reach the other"
+            )
+        else:
+            lines.append(f"- {f['kind'].replace('_', ' ')}: {f['tool']!r}")
+    return level, lines
 
 
 class _UnparseableRecord:
@@ -242,6 +301,8 @@ class FusionWorker:
         long_horizon: Any | None = None,
         api_behaviour: Any | None = None,
         weak_signals: Any | None = None,
+        agentic_tempo: Any | None = None,
+        agentic_behaviours: Any | None = None,
         ueba_cache: UebaSignalCache | None = None,
         overlays: OverlayCache | None = None,
         sessions: SessionStore | None = None,
@@ -279,6 +340,16 @@ class FusionWorker:
         #: Unlike the four above this does not publish derived fields; it
         #: returns findings the worker promotes, like the windowed engine.
         self._weak_signals = weak_signals
+        #: The loop an AI attack agent runs: bursts, model-length pauses and
+        #: blocked payloads retried in a new form, per actor. Like the weak
+        #: signals it returns findings the worker promotes; unlike them it
+        #: also keeps per-actor state the fusion engine stamps onto every
+        #: alert from the same actor. See app/services/agentic_tempo.py.
+        self._agentic_tempo = agentic_tempo
+        #: What an agent does once it is in: a web shell's upgrade chain,
+        #: rotating callback endpoints, a first call to a model API. See
+        #: app/services/agentic_behaviours.py.
+        self._agentic_behaviours = agentic_behaviours
         self._ueba_cache = ueba_cache
         #: Depth 6.1 — the observed AI estate. Optional in the same sense the
         #: lake writer is: a deployment that passes nothing behaves exactly
@@ -546,7 +617,10 @@ class FusionWorker:
             *topics,
             bootstrap_servers=settings.kafka_bootstrap_servers,
             group_id=settings.kafka_consumer_group,
-            auto_offset_reset="latest",
+            # A quiet partition can receive its first event while Fusion is
+            # down. Resume valid checkpoints and read retained records from
+            # the beginning only where Kafka has no usable offset.
+            auto_offset_reset="earliest",
             # At-least-once: commit offsets only AFTER a message is fully
             # processed (see _consume_loop), not on a background timer that could
             # commit an in-flight message before processing finishes.
@@ -630,6 +704,7 @@ class FusionWorker:
                 if self._ai_assets is not None:
                     await self._ai_assets.flush_if_stale()
                     await self._raise_refused_asset_alerts()
+                    await self._raise_shadow_ai_alerts()
                     await self._raise_mcp_drift_alerts()
                 if self._sessions is None:
                     continue
@@ -1230,7 +1305,12 @@ class FusionWorker:
                     long_horizon=self._long_horizon,
                     api_behaviour=self._api_behaviour,
                 )
-                for hit in self._detector.evaluate(payload, overlay, _extra_fields=context):
+                suppressed: dict[str, str] = {}
+                tracked = overlay.tracking(suppressed) if overlay and overlay.overrides else overlay
+                hits = self._detector.evaluate(payload, tracked, _extra_fields=context)
+                if suppressed and self._overlays is not None and partition is not None and offset is not None:
+                    await self._overlays.record_exceptions(str(validation.tenant_id), suppressed, resolved_topic, partition, offset)
+                for hit in hits:
                     det_alert = self._detector.build_alert(payload, hit)
                     if det_alert is not None:
                         _METRICS["detected"] += 1
@@ -1243,6 +1323,24 @@ class FusionWorker:
                 # here is how two readers of one event come to disagree.
                 if self._weak_signals is not None:
                     await self._aggregate_weak_signals(
+                        payload,
+                        context,
+                        source_event_id=validation.source_event_id,
+                        session=session,
+                    )
+
+                # Agentic tempo reads the same namespace, for the same reason:
+                # the vendor's own columns are only visible once `raw_event`
+                # has been merged into it.
+                if self._agentic_tempo is not None:
+                    await self._observe_agentic_tempo(
+                        payload,
+                        context,
+                        source_event_id=validation.source_event_id,
+                        session=session,
+                    )
+                if self._agentic_behaviours is not None:
+                    await self._observe_agentic_behaviours(
                         payload,
                         context,
                         source_event_id=validation.source_event_id,
@@ -1357,6 +1455,96 @@ class FusionWorker:
             _METRICS["detected"] += 1
             await self._fuse_and_persist(alert, source_event_id=source_event_id, session=session)
 
+    async def _observe_agentic_tempo(
+        self,
+        payload: dict[str, Any],
+        context: dict[str, Any],
+        *,
+        source_event_id: str | None = None,
+        session: SessionRef | None = None,
+    ) -> None:
+        """Record this event against its actor and promote a first crossing.
+
+        Advisory in the same way the weak-signal aggregator is: an
+        unreachable Redis costs the tempo finding, never the event.
+        """
+        if self._detector is None or self._agentic_tempo is None:
+            return
+        tenant = str(payload.get("tenant_id") or (payload.get("ocsf_event") or {}).get("tenant_uid") or "")
+        if not tenant:
+            return
+        fields = self._detector.namespace(payload, context)
+        if not fields:
+            return
+        try:
+            finding = await self._agentic_tempo.observe(tenant, fields)
+        except Exception as exc:  # noqa: BLE001 - advisory enrichment, detections are not
+            logger.warning("fusion.agentic_tempo_failed", error=str(exc)[:200])
+            return
+        if finding is None:
+            return
+        alert = agentic_tempo_alert(payload, fields, finding)
+        if alert is None:
+            return
+        _METRICS["detected"] += 1
+        await self._fuse_and_persist(alert, source_event_id=source_event_id, session=session)
+
+    async def _observe_agentic_behaviours(
+        self,
+        payload: dict[str, Any],
+        context: dict[str, Any],
+        *,
+        source_event_id: str | None = None,
+        session: SessionRef | None = None,
+    ) -> None:
+        """Run the post-entry watches and promote what they find. Advisory."""
+        if self._detector is None or self._agentic_behaviours is None:
+            return
+        tenant = str(payload.get("tenant_id") or (payload.get("ocsf_event") or {}).get("tenant_uid") or "")
+        if not tenant:
+            return
+        fields = self._detector.namespace(payload, context)
+        if not fields:
+            return
+        try:
+            findings = await self._agentic_behaviours.observe(tenant, fields)
+        except Exception as exc:  # noqa: BLE001 - advisory enrichment, detections are not
+            logger.warning("fusion.agentic_behaviours_failed", error=str(exc)[:200])
+            return
+        for finding in findings:
+            alert = agentic_behaviour_alert(payload, finding)
+            if alert is None:
+                continue
+            _METRICS["detected"] += 1
+            await self._fuse_and_persist(alert, source_event_id=source_event_id, session=session)
+
+    async def _raise_shadow_ai_alerts(self) -> None:
+        """A newly seen, unreviewed AI asset risky enough to matter becomes an alert.
+
+        Shadow AI is news when it first appears: an assistant granted a whole
+        mailbox, an agent started with its permission prompts off, an MCP
+        server with tools that change the estate, none of them reviewed. The
+        recorder reports each on the flush that inserted it
+        (``drain_shadow``) and never again, so this is once per asset; below
+        the recorder's threshold an asset waits in the inventory.
+        """
+        if self._ai_assets is None:
+            return
+        for notice in self._ai_assets.drain_shadow():
+            try:
+                alert = shadow_ai_alert(notice)
+            except Exception as exc:  # noqa: BLE001 — a malformed notice must not stop the sweep
+                logger.warning("shadow_ai_alert.build_failed", error=str(exc)[:200])
+                continue
+            try:
+                await self._fuse_and_persist(
+                    alert,
+                    source_event_id=f"ai-shadow:{notice['tenant_id']}:{notice['kind']}:{notice['external_id']}",
+                )
+                _METRICS["shadow_ai_alerts"] = _METRICS.get("shadow_ai_alerts", 0) + 1
+            except Exception as exc:  # noqa: BLE001 — the asset stays in the inventory; the failure is logged
+                logger.warning("shadow_ai_alert.persist_failed", external_id=notice.get("external_id"), error=str(exc)[:200])
+
     async def _raise_refused_asset_alerts(self) -> None:
         """a refused AI asset observed again becomes a triage alert.
 
@@ -1417,18 +1605,8 @@ class FusionWorker:
             return
         for notice in self._ai_assets.drain_mcp_drift():
             findings = notice.get("findings") or []
-            kinds = {f.get("kind") for f in findings}
-            severity = AlertSeverity.HIGH if "instruction_shaped_description" in kinds else AlertSeverity.MEDIUM
-            lines = []
-            for f in findings[:10]:
-                if f["kind"] == "instruction_shaped_description":
-                    lines.append(
-                        f'- tool {f["tool"]!r}: instruction-shaped text ({", ".join(f.get("patterns") or [])}): "{f.get("snippet", "")}"'
-                    )
-                elif f["kind"] == "new_state_changing_tool":
-                    lines.append(f"- new state-changing tool appeared: {f['tool']!r}")
-                else:
-                    lines.append(f"- {f['kind'].replace('_', ' ')}: {f['tool']!r}")
+            level, lines = describe_mcp_drift(findings)
+            severity = AlertSeverity.HIGH if level == "high" else AlertSeverity.MEDIUM
             try:
                 alert = RawAlert(
                     tenant_id=UUID(notice["tenant_id"]),
