@@ -148,6 +148,22 @@ async def test_genuine_false_positive(monkeypatch, authorized_closure_tenant):
 
 
 @pytest.mark.asyncio
+async def test_triage_only_submission_withholds_auto_close(monkeypatch, authorized_closure_tenant):
+    """A submitted URL finding is triaged for context, not closed by the AI."""
+    _patch_llm(monkeypatch, FALSE_POSITIVE, 0.92, "rule misfired on a mis-parsed command-line field")
+    out = await ata.run_auto_triage(
+        _state(
+            "Suspicious PowerShell",
+            {"severity": "low", "risk_score": 0.1, "triage_only": True},
+        )
+    )
+
+    assert out.verdict == FALSE_POSITIVE
+    assert out.status != AgentStatus.COMPLETED
+    assert any("submitted for triage only" in finding for finding in out.findings)
+
+
+@pytest.mark.asyncio
 async def test_malicious_true_positive_escalates(monkeypatch):
     _patch_llm(monkeypatch, TRUE_POSITIVE, 0.97, "active C2 beacon to a known-bad IP")
     out = await ata.run_auto_triage(_state("Beaconing to 45.9.148.99", {"severity": "critical", "risk_score": 0.95}))

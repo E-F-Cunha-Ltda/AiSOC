@@ -2154,6 +2154,15 @@ export interface Alert {
   assignee?: string;
   caseId?: string;
   tags?: string[];
+  /** The alert store's numeric priority (0-100). */
+  priority?: number;
+  category?: string;
+  affectedIps?: string[];
+  affectedHosts?: string[];
+  affectedUsers?: string[];
+  eventTime?: string;
+  firstSeen?: string;
+  lastSeen?: string;
   createdAt: string;
   updatedAt: string;
   resolvedAt?: string;
@@ -2470,6 +2479,14 @@ function normalizeAlert(raw: unknown): Alert {
     assignee: pickStr("assignee", "assignee"),
     caseId: pickStr("case_id", "caseId"),
     tags,
+    priority: typeof r.priority === "number" ? r.priority : undefined,
+    category: pickStr("category", "category"),
+    affectedIps: pickArr<string>("affected_ips", "affectedIps")?.map(String),
+    affectedHosts: pickArr<string>("affected_hosts", "affectedHosts")?.map(String),
+    affectedUsers: pickArr<string>("affected_users", "affectedUsers")?.map(String),
+    eventTime: pickStr("event_time", "eventTime"),
+    firstSeen: pickStr("first_seen", "firstSeen"),
+    lastSeen: pickStr("last_seen", "lastSeen"),
     createdAt:
       pickStr("created_at", "createdAt") ??
       pickStr("first_seen", "firstSeen") ??

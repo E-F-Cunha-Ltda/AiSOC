@@ -22,6 +22,7 @@ import { clsx } from 'clsx';
 import { Copy } from 'lucide-react';
 import { ContextualActions } from '@/components/copilot/ContextualActions';
 import { ExplainDrawer } from '@/components/alerts/ExplainDrawer';
+import { AutomatedTriageBody } from '@/components/alerts/AutomatedTriageBody';
 import { CreateCaseModal, alertSeverityToCaseSeverity } from '@/components/alerts/CreateCaseModal';
 import { demoFallback } from '@/lib/demoFallback';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -1226,6 +1227,10 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
               <p className="text-sm text-gray-300 leading-relaxed">{alert.description}</p>
             </Section>
 
+            <Section title="Automated triage">
+              <AutomatedTriageBody alert={alert} />
+            </Section>
+
             {alert.confidenceLabel && (
               <ConfidenceExplainability
                 label={alert.confidenceLabel}
@@ -1239,8 +1244,30 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
               <div className="space-y-3">
                 <Field label="Source" value={alert.source} />
                 <Field label="Source Ref" value={alert.sourceRef || '—'} />
+                {alert.category && <Field label="Category" value={alert.category} />}
+                {typeof alert.priority === 'number' && (
+                  <Field label="Priority" value={<span className="font-mono">{alert.priority}</span>} />
+                )}
                 <Field label="Tenant" value={alert.tenantId} />
                 <Field label="Assignee" value={alert.assignee || <span className="text-gray-500">Unassigned</span>} />
+                {alert.eventTime && (
+                  <Field
+                    label="Event time"
+                    value={<span suppressHydrationWarning>{format(new Date(alert.eventTime), 'MMM d, yyyy HH:mm:ss')}</span>}
+                  />
+                )}
+                {alert.firstSeen && (
+                  <Field
+                    label="First seen"
+                    value={<span suppressHydrationWarning>{format(new Date(alert.firstSeen), 'MMM d, yyyy HH:mm:ss')}</span>}
+                  />
+                )}
+                {alert.lastSeen && (
+                  <Field
+                    label="Last seen"
+                    value={<span suppressHydrationWarning>{format(new Date(alert.lastSeen), 'MMM d, yyyy HH:mm:ss')}</span>}
+                  />
+                )}
                 <Field label="Created" value={<span suppressHydrationWarning>{format(new Date(alert.createdAt), 'MMM d, yyyy HH:mm:ss')}</span>} />
                 {alert.resolvedAt && (
                   <Field label="Resolved" value={<span suppressHydrationWarning>{format(new Date(alert.resolvedAt), 'MMM d, yyyy HH:mm:ss')}</span>} />
@@ -1253,6 +1280,42 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
                       ))}
                     </div>
                   } />
+                )}
+                {alert.affectedHosts && alert.affectedHosts.length > 0 && (
+                  <Field
+                    label="Affected hosts"
+                    value={
+                      <div className="flex flex-wrap gap-1">
+                        {alert.affectedHosts.map((host) => (
+                          <span key={host} className="px-2 py-0.5 bg-gray-800 text-gray-200 text-xs font-mono rounded">{host}</span>
+                        ))}
+                      </div>
+                    }
+                  />
+                )}
+                {alert.affectedUsers && alert.affectedUsers.length > 0 && (
+                  <Field
+                    label="Affected users"
+                    value={
+                      <div className="flex flex-wrap gap-1">
+                        {alert.affectedUsers.map((user) => (
+                          <span key={user} className="px-2 py-0.5 bg-gray-800 text-gray-200 text-xs font-mono rounded">{user}</span>
+                        ))}
+                      </div>
+                    }
+                  />
+                )}
+                {alert.affectedIps && alert.affectedIps.length > 0 && (
+                  <Field
+                    label="Affected IPs"
+                    value={
+                      <div className="flex flex-wrap gap-1">
+                        {alert.affectedIps.map((ip) => (
+                          <span key={ip} className="px-2 py-0.5 bg-gray-800 text-gray-200 text-xs font-mono rounded">{ip}</span>
+                        ))}
+                      </div>
+                    }
+                  />
                 )}
               </div>
             </Section>

@@ -716,6 +716,9 @@ class Settings(BaseSettings):
     # kept as a backward-compatible alias for older deployments.
     KAFKA_BOOTSTRAP_SERVERS: str = "localhost:9092"
     KAFKA_BROKERS: str = "localhost:9092"
+    # The auto-triage worker consumes this topic.  The API only writes to it
+    # indirectly through the fusion outbox for directly submitted alerts.
+    KAFKA_TOPIC_ALERTS_FUSED: str = "aisoc.alerts.fused"
 
     # OpenSearch. This service constructs no OpenSearch client; the value is
     # read only by esql_runner's SSRF allow-list, as the host an operator is

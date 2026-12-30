@@ -762,6 +762,9 @@ async def persist_auto_triage(
             # now. An authorization that travelled with a verdict would let a
             # tenant disable closure and still have in-flight work close
             # alerts behind them.
+            if auto_closed and (raw_alert or {}).get("triage_only"):
+                auto_closed = False
+                findings = [*(findings or []), "Auto-close withheld: this alert was submitted for triage only."]
             if auto_closed:
                 authorization = await authorize_auto_closure(
                     tenant_ref=str(tenant_id),

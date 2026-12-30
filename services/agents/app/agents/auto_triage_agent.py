@@ -830,6 +830,12 @@ async def run_auto_triage(state: InvestigationState) -> InvestigationState:
         default_threshold=AUTO_CLOSE_THRESHOLD,
     )
     should_auto_close = verdict in AUTO_CLOSEABLE_DISPOSITIONS and closure.allowed
+    if should_auto_close and (state.raw_alert or {}).get("triage_only"):
+        # A directly submitted alert (e.g. CloudPilot's URL monitor) is
+        # asking for an AI reading, not for the AI to own its lifecycle.
+        # Closing it would make the next monitor scan create it again.
+        should_auto_close = False
+        state.add_finding("Auto-close withheld: this alert was submitted for triage only.")
 
     # Phase 7. The threshold above compares the model's own `confidence`
     # field against a number, and that is the whole of the numeric gate on

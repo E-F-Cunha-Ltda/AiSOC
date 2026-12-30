@@ -494,6 +494,9 @@ def build_state(message: dict[str, Any]) -> InvestigationState | None:
         "connector_type": alert.get("connector_type"),
         "source_event_ids": alert.get("source_event_ids", []),
     }
+    if message.get("triage_only") is True:
+        # A directly submitted alert asks for context, not lifecycle control.
+        raw_alert["triage_only"] = True
     # Deterministic, replay-stable run id (issue #571) — same alert + workflow
     # version ⇒ same run, so replays are idempotent in the ledger.
     run_id = uuid.uuid5(_NAMESPACE, f"{alert_row_id}:{WORKFLOW_VERSION}") if alert_row_id else uuid.uuid4()
@@ -1081,6 +1084,7 @@ class FusedAlertTriageWorker:
         if state is None:
             logger.warning("auto_triage_worker.unprocessable", keys=sorted(message.keys()) if isinstance(message, dict) else None)
             return None
+        triage_only = bool((state.raw_alert or {}).get("triage_only"))
         retriage = message.get("_retriage") if isinstance(message, dict) else None
         if not isinstance(retriage, dict):
             retriage = None
@@ -1162,7 +1166,7 @@ class FusedAlertTriageWorker:
         # trust (human prior, or corroborated high-confidence AI prior).
         # A re-triage exists because new evidence arrived: a prior verdict for
         # the same signature is exactly what it must not be answered from.
-        if _memory_suppression_enabled() and retriage is None:
+        if _memory_suppression_enabled() and retriage is None and not triage_only:
             with timer.measure("memory_suppression"):
                 suppressed = await self._maybe_suppress_from_memory(state, fingerprint, bc_matched, writer=writer)
             if suppressed is not None:
@@ -1320,8 +1324,8 @@ class FusedAlertTriageWorker:
                 with timer.measure("playbooks"):
                     playbook_outcome = (
                         await alert_trigger.run_for_alert(state)
-                        if writer.fires_playbooks
-                        else alert_trigger.TriggerOutcome(skipped_reason="replay: playbooks are not fired")
+                        if writer.fires_playbooks and not triage_only
+                        else alert_trigger.TriggerOutcome(skipped_reason="triage-only submission: playbooks are not fired")
                     )
                 for finding in alert_trigger.outcome_findings(playbook_outcome):
                     state.add_finding(finding)
@@ -1393,7 +1397,7 @@ class FusedAlertTriageWorker:
 
         # Wave 1 — write the durable outcome back as a per-signature prior so
         # autonomous closures compound (a later identical alert can suppress).
-        if _memory_writeback_enabled() and verdict:
+        if _memory_writeback_enabled() and verdict and not triage_only:
             with contextlib.suppress(Exception):
                 await writer.record_outcome(
                     str(state.tenant_id),
@@ -1416,7 +1420,7 @@ class FusedAlertTriageWorker:
         # High-confidence FP/BTP already terminated (status COMPLETED) and
         # skip enrichment. Best-effort: the verdict is already durable, so an
         # enrichment/investigation failure never fails the triage outcome.
-        escalated = state.status is not AgentStatus.COMPLETED
+        escalated = state.status is not AgentStatus.COMPLETED and not triage_only
         if escalated:
             # A cached verdict or a circuit-open decision permits review, not
             # a new paid graph. In particular a cached needs_review must not
@@ -1436,21 +1440,25 @@ class FusedAlertTriageWorker:
         # there, so "requires_approval" described an approval nobody could
         # grant — the responder app's queue had no producer at all.
         with timer.measure("approvals"):
-            approvals = await self._raise_approvals(state, writer=writer)
+            approvals = [] if triage_only else await self._raise_approvals(state, writer=writer)
 
         # Close the loop with the SIEM that raised this alert. Runs last and
         # fails soft: the verdict is already durable, and an unreachable
         # Splunk must not re-drive the retry path and dead-letter an alert
         # that was triaged correctly.
         with timer.measure("writeback"):
-            source_writeback = await self._write_back_to_source(state, verdict, confidence, rationale=_rationale_of(state), writer=writer)
+            source_writeback = (
+                None
+                if triage_only
+                else await self._write_back_to_source(state, verdict, confidence, rationale=_rationale_of(state), writer=writer)
+            )
 
         shadow = isinstance(writer, ShadowModeTriageWriter)
         if isinstance(writer, ShadowModeTriageWriter) and writer.recorded:
             _METRICS["shadow_decisions_recorded"] += 1
 
         retriaged: list[dict[str, Any]] = []
-        if retriage is None and not shadow:
+        if retriage is None and not shadow and not triage_only:
             with timer.measure("retriage"):
                 retriaged = await self._retriage_story(message)
 
@@ -1460,7 +1468,7 @@ class FusedAlertTriageWorker:
             verdict=verdict,
             confidence=float(confidence or 0.0),
             tier=tier,
-            auto_closed=state.status is AgentStatus.COMPLETED,
+            auto_closed=state.status is AgentStatus.COMPLETED and not triage_only,
             escalated=escalated,
         )
         logger.info(
@@ -2260,7 +2268,7 @@ class FusedAlertTriageWorker:
             # pre-fetch is off, which writes no rows and restores the
             # previous shape exactly.
             vendor_reads=(state.vendor_evidence.as_state()["reads"] if getattr(state, "vendor_evidence", None) is not None else None),
-            auto_closed=state.status is AgentStatus.COMPLETED,
+            auto_closed=state.status is AgentStatus.COMPLETED and not bool((state.raw_alert or {}).get("triage_only")),
             iterations=state.iteration_count,
             tokens=tokens,
             cost_usd=(cost or CostSummary()).measured_usd,
