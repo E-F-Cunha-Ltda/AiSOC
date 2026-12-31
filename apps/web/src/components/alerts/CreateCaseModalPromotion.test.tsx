@@ -128,6 +128,31 @@ describe('creating a new case from the modal', () => {
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(push).not.toHaveBeenCalled();
   });
+
+  it('notifies the CloudPilot parent instead of navigating when embedded', async () => {
+    const postMessage = vi.fn();
+    const original = Object.getOwnPropertyDescriptor(window, 'parent');
+    Object.defineProperty(window, 'parent', {
+      configurable: true,
+      value: { postMessage },
+    });
+    try {
+      render(<CreateCaseModal open onClose={vi.fn()} alert={alertWith('high')} />);
+
+      await userEvent.click(screen.getByRole('button', { name: /create case/i }));
+
+      await waitFor(() =>
+        expect(postMessage).toHaveBeenCalledWith(
+          { type: 'cloudpilot-case-created', caseId: 'c1', alertId: 'alert-1' },
+          '*',
+        ),
+      );
+      expect(push).not.toHaveBeenCalled();
+    } finally {
+      if (original) Object.defineProperty(window, 'parent', original);
+      else Reflect.deleteProperty(window, 'parent');
+    }
+  });
 });
 
 describe('attaching the alert to an existing case', () => {

@@ -81,6 +81,20 @@ export function CreateCaseModal({ open, onClose, alert }: CreateCaseModalProps) 
         : `Alert added to ${createdCase.caseNumber ?? 'case'}`,
     );
     closeModal();
+    // Inside the CloudPilot embed the console is alert/case-scoped: the parent
+    // owns the next ticket and the navigation. A router.push to /cases/{id}
+    // here would hit the embed gateway's closed route policy and be denied.
+    if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+      window.parent.postMessage(
+        {
+          type: 'cloudpilot-case-created',
+          caseId: createdCase.id,
+          alertId: alert.id,
+        },
+        '*',
+      );
+      return;
+    }
     router.push(`/cases/${createdCase.id}`);
   };
 
