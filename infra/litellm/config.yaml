@@ -53,6 +53,10 @@ model_list:
     litellm_params:
       model: os.environ/AISOC_LLM_MODEL_TRIAGE
       api_base: os.environ/AISOC_LLM_API_BASE
+      # Classification is not deep reasoning. Providers with tunable effort
+      # (for example MiniMax M3.1 Flash) otherwise default to maximum and can
+      # spend the full completion budget before emitting the JSON verdict.
+      reasoning_effort: low
 
   # ── Recon / enrichment reasoning. ─────────────────────────────────────────────
   - model_name: aisoc-recon

@@ -145,3 +145,19 @@ def test_num_retries_stays_a_literal():
         f"num_retries must stay an int literal, got {num_retries!r}: "
         "LiteLLM does not coerce router_settings and `num_retries > 0` raises on a string"
     )
+
+
+def test_triage_deployment_bounds_reasoning_effort():
+    """Triage must leave completion budget for the JSON verdict.
+
+    MiniMax M3.1 Flash always thinks and defaults to maximum effort. Measured
+    directly against its OpenAI-compatible endpoint with a 512-token bound, the
+    default effort spent all 511 completion tokens on reasoning and returned an
+    empty content field; the same request with ``reasoning_effort: low``
+    returned valid JSON in about 150 completion tokens. The triage deployment
+    pins the lower effort so a slow or empty classification cannot come from
+    the gateway choosing the provider's most expensive default.
+    """
+    models = _load().get("model_list", [])
+    triage = next(model for model in models if model.get("model_name") == "aisoc-triage")
+    assert triage["litellm_params"].get("reasoning_effort") == "low"
