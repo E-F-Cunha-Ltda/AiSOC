@@ -54,6 +54,10 @@ class Alert(Base):
     ai_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     ai_recommendations: Mapped[list] = mapped_column(JSONB, default=list)
     false_positive_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Fraction in [0, 1] of indicators cited by the triage rationale that the
+    # evidence actually contained (migration 051). NULL means "not assessed",
+    # which is different from a measured zero.
+    triage_groundedness: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     # Fusion confidence — populated by services/fusion at correlate-time.
     # `confidence` is the canonical 0-100 integer the API surfaces (W3 in
