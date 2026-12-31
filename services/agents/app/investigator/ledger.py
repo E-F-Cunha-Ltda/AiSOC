@@ -668,6 +668,7 @@ async def persist_auto_triage(
     verdict: str,
     confidence: float,
     rationale: str,
+    infection_scan_text: str | None = None,
     findings: list[str] | None = None,
     proposed_actions: list[dict[str, Any]] | None = None,
     auto_closed: bool = False,
@@ -726,7 +727,14 @@ async def persist_auto_triage(
     # infected agent answering "benign, close it" is the attack, and no
     # policy that would allow the close is a reason to believe it.
     quarantine: dict[str, Any] | None = None
-    infection = output_infection(rationale, findings, recommendations)
+    # ``rationale`` is the alert-facing composition and also carries platform
+    # provenance (serving model, requested gateway alias, closure policy).
+    # Only the model's own prose is untrusted output for this guard; scanning
+    # the alias ``aisoc-triage`` in that metadata trips product_control_namespace
+    # on every legitimate triage. When the caller does not provide the model
+    # text separately (for example a deterministic fallback), keep scanning
+    # the full rationale.
+    infection = output_infection(infection_scan_text if infection_scan_text is not None else rationale, findings, recommendations)
     if infection:
         quarantine = {"signals": infection, "rationale": rationale, "proposed_actions": recommendations}
         auto_closed = False

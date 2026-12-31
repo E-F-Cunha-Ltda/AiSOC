@@ -2258,6 +2258,11 @@ class FusedAlertTriageWorker:
             verdict=str(verdict) if verdict else NEEDS_REVIEW,
             confidence=float(confidence or 0.0),
             rationale=rationale,
+            # The guard must judge what the model wrote, not the gateway
+            # provenance composed into ``rationale`` (for example the
+            # requested alias ``aisoc-triage``). Empty on the deterministic
+            # path, where the ledger falls back to scanning the full rationale.
+            infection_scan_text=state.triage_model_rationale or None,
             findings=list(state.findings),
             proposed_actions=recommendations,
             business_context=state.business_context,
