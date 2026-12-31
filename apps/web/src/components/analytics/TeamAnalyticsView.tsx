@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { clsx } from 'clsx';
 import { EmptyState, EmptyStateIcons } from '@/components/ui/EmptyState';
 import { canUseDemoData } from '@/lib/demoFallback';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 interface Analyst {
   id: string;
@@ -88,6 +89,7 @@ function achievementIcon(icon: Achievement['icon']) {
 }
 
 export function TeamAnalyticsView() {
+  const { t } = useLocale();
   const [sortBy, setSortBy] = useState<SortKey>('score');
   const [search, setSearch] = useState('');
 
@@ -178,7 +180,7 @@ export function TeamAnalyticsView() {
           <EmptyState
             icon={EmptyStateIcons.search}
             title="No analyst performance data"
-            description="AiSOC does not yet measure per-analyst cases closed, resolution time or accuracy, so there is nothing to rank. This view is a placeholder for that measurement rather than a report of it."
+            description={`${t('brand.name')} does not yet measure per-analyst cases closed, resolution time or accuracy, so there is nothing to rank. This view is a placeholder for that measurement rather than a report of it.`}
           />
         ) : sorted.length === 0 ? (
           <EmptyState

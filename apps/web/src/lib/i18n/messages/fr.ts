@@ -19,6 +19,10 @@ import type { Messages } from './en';
 type Translation<T> = { [K in keyof T]?: T[K] extends string ? string : Translation<T[K]> };
 
 export const fr: Translation<Messages> = {
+  brand: {
+    name: 'Sentinel',
+  },
+
   common: {
     save: 'Enregistrer',
     cancel: 'Annuler',

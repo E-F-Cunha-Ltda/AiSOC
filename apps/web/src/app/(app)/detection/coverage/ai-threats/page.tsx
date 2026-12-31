@@ -2,7 +2,7 @@ import { AiThreatCoverageView } from '@/components/detections/AiThreatCoverageVi
 
 export const metadata = {
   title: 'AI Threat Coverage',
-  description: 'MITRE ATLAS and OWASP Top 10 for LLM Applications coverage by the rules AiSOC loads.',
+  description: 'MITRE ATLAS and OWASP Top 10 for LLM Applications coverage by the rules Sentinel loads.',
 };
 
 export default function AiThreatCoveragePage() {

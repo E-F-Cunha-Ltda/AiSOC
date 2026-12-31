@@ -27,6 +27,7 @@ import { CreateCaseModal, alertSeverityToCaseSeverity } from '@/components/alert
 import { demoFallback } from '@/lib/demoFallback';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { AgentVerdict } from '@/components/agentic/AgentVerdict';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -890,6 +891,7 @@ export function AlertDetailView({ alertId }: { alertId: string }) {
 }
 
 function AlertDetailContent({ alertId }: { alertId: string }) {
+  const { t } = useLocale();
   const [activeTab, setActiveTab] = useState<'overview' | 'timeline' | 'raw'>('overview');
   // Side drawer for the "Explain this alert" structured walkthrough
   // (`POST /api/v1/explain`). Kept local to the detail view because it
@@ -1220,7 +1222,7 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
                 iocs: alert.iocs,
                 created_at: alert.createdAt,
               }}
-              eyebrow="Ask AiSOC about this alert"
+              eyebrow={`Ask ${t('brand.name')} about this alert`}
             />
 
             <Section title="Description">

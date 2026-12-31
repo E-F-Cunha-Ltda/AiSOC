@@ -384,7 +384,7 @@ const TABS: { id: TabId; label: string; description: string }[] = [
   {
     id: 'notifications',
     label: 'Notifications',
-    description: 'How and when AiSOC should ping you.',
+    description: 'How and when the console should notify you.',
   },
   {
     id: 'appearance',
@@ -395,7 +395,7 @@ const TABS: { id: TabId; label: string; description: string }[] = [
     id: 'deployment',
     label: 'Deployment & AI',
     description:
-      'Live air-gap policy and LLM provider snapshot for this AiSOC pod.',
+      'Live air-gap policy and LLM provider snapshot for this deployment.',
   },
   {
     id: 'audit',
@@ -924,7 +924,7 @@ function IntegrationsPanel() {
     <div>
       <PanelHeader
         title="Integrations"
-        description="Manage the connectors that stream telemetry into AiSOC."
+      description="Manage the connectors that stream telemetry into the console."
         action={
           <Link
             href="/connectors"
@@ -959,7 +959,7 @@ function IntegrationsPanel() {
         ) : connectors.length === 0 ? (
           <EmptyState
             title="No connectors yet"
-            description="Add your first integration to start streaming events into AiSOC."
+      description="Add your first integration to start streaming events into the console."
             action={
               <Link
                 href="/connectors"
@@ -1526,7 +1526,7 @@ function AppearancePanel() {
     <div>
       <PanelHeader
         title="Appearance"
-        description="Tune how AiSOC looks and animates on this device."
+      description="Tune how the console looks and animates on this device."
       />
       <div className="space-y-5 px-6 py-5">
         {/* Theme */}
@@ -1679,7 +1679,7 @@ function DeploymentAIPanel() {
     <div>
       <PanelHeader
         title="Deployment & AI"
-        description="Air-gap policy, LLM provider snapshot, and per-tenant BYOK overrides for this AiSOC pod."
+      description="Air-gap policy, LLM provider snapshot, and per-tenant BYOK overrides for this deployment."
       />
       <div className="space-y-5 px-6 py-5">
         {isLoading && !airgap.data && !llm.data ? (
@@ -2022,6 +2022,7 @@ function AuditPanel() {
 // ─── Panel: About ─────────────────────────────────────────────────────────────
 
 function AboutPanel() {
+  const { t } = useLocale();
   // Was `process.env.NEXT_PUBLIC_APP_VERSION || '0.0.0'`, inlined when the
   // image was built. Same runtime source as the sidebar footer now, and an
   // unanswered version says so instead of reading v0.0.0.
@@ -2030,7 +2031,7 @@ function AboutPanel() {
   return (
     <div>
       <PanelHeader
-        title="About AiSOC"
+        title={`About ${t('brand.name')}`}
         description="Open-source SOC platform — community-built, AGPL-3.0 licensed."
       />
       <div className="grid gap-4 px-6 py-5 sm:grid-cols-2">
@@ -2040,11 +2041,11 @@ function AboutPanel() {
         />
         <InfoTile label="Build" value="Self-hosted • Docker Compose" />
         <InfoTile label="License" value="AGPL-3.0" />
-        <InfoTile label="Source" value="github.com/beenuar/AiSOC" mono />
+        <InfoTile label="Source" value="GitHub repository" mono />
       </div>
       <div className="border-t border-gray-800 px-6 py-5 text-sm text-gray-400">
         <p>
-          AiSOC is community-driven. Issues, ideas, and PRs welcome on GitHub.
+          {t('brand.name')} is community-driven. Issues, ideas, and PRs welcome on GitHub.
           See the{' '}
           <a
             className="text-blue-400 hover:text-blue-300"

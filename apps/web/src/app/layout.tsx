@@ -17,25 +17,25 @@ const siteUrl = getPublicSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  applicationName: 'AiSOC',
+  applicationName: 'Sentinel',
   title: {
-    default: 'AiSOC — Open-Source AI Security Operations Center',
-    template: '%s | AiSOC',
+    default: 'Sentinel — Open-Source AI Security Operations Center',
+    template: '%s | Sentinel',
   },
   description:
-    'AiSOC is a free, self-hostable AI-powered Security Operations Center (SOC). Real-time threat detection, alert fusion, purple-team exercises, MITRE ATT&CK-aware autonomous investigation, and detection-as-code — AGPL-3.0-licensed and community-driven.',
+    'Sentinel is a free, self-hostable AI-powered Security Operations Center (SOC). Real-time threat detection, alert fusion, purple-team exercises, MITRE ATT&CK-aware autonomous investigation, and detection-as-code — AGPL-3.0-licensed and community-driven.',
   keywords: [...DISCOVERY_KEYWORDS],
-  authors: [{ name: 'AiSOC Community', url: 'https://github.com/beenuar/AiSOC' }],
-  creator: 'AiSOC Community',
-  publisher: 'AiSOC',
+  authors: [{ name: 'Sentinel Community', url: 'https://github.com/beenuar/AiSOC' }],
+  creator: 'Sentinel Community',
+  publisher: 'Sentinel',
   category: 'cybersecurity',
   classification: 'Security Software',
   openGraph: {
-    title: 'AiSOC — Free, Open-Source AI Security Operations Center',
+    title: 'Sentinel — Free, Open-Source AI Security Operations Center',
     description:
       'Self-hostable AI SOC with real-time threat detection, alert fusion, purple-team drills, MITRE ATT&CK investigation, and detection-as-code. AGPL-3.0-licensed.',
     type: 'website',
-    siteName: 'AiSOC',
+    siteName: 'Sentinel',
     url: siteUrl,
     locale: 'en_US',
     images: [
@@ -43,14 +43,14 @@ export const metadata: Metadata = {
         url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'AiSOC — open-source AI SOC platform for security operations teams',
+        alt: 'Sentinel — open-source AI SOC platform for security operations teams',
         type: 'image/png',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'AiSOC — Free Open-Source AI SOC Platform',
+    title: 'Sentinel — Free Open-Source AI SOC Platform',
     description:
       'AI-powered SOC: threat detection, alert fusion, purple team, MITRE ATT&CK mapping, detection-as-code, and eval harness in CI. Self-host for free.',
     site: '@aisoc_dev',
@@ -67,7 +67,7 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
-    title: 'AiSOC',
+    title: 'Sentinel',
     statusBarStyle: 'black-translucent',
   },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true } },
@@ -85,7 +85,7 @@ const jsonLd = {
   '@graph': [
     {
       '@type': 'Organization',
-      name: 'AiSOC',
+      name: 'Sentinel',
       url: siteUrl,
       logo: `${siteUrl}/favicon.svg`,
       description:
@@ -99,8 +99,8 @@ const jsonLd = {
     },
     {
       '@type': 'SoftwareApplication',
-      name: 'AiSOC',
-      alternateName: ['AI SOC', 'AiSOC Platform', 'Open Source SOC'],
+      name: 'Sentinel',
+      alternateName: ['AI SOC', 'Sentinel Platform', 'Open Source SOC'],
       applicationCategory: 'SecurityApplication',
       applicationSubCategory: 'Security Operations Center',
       operatingSystem: 'Linux, macOS, Docker',
@@ -138,7 +138,7 @@ const jsonLd = {
     },
     {
       '@type': 'WebSite',
-      name: 'AiSOC',
+      name: 'Sentinel',
       url: siteUrl,
       description: 'Open-source AI-powered Security Operations Center',
       potentialAction: {

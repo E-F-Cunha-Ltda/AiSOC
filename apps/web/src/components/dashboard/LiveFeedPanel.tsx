@@ -26,6 +26,7 @@ import Link from 'next/link';
 import clsx from 'clsx';
 import { motion } from 'framer-motion';
 import { useRealtimeChannel, type RealtimeStatus } from '@/lib/realtime';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import { canUseDemoData } from '@/lib/demoFallback';
 import { rowEnter, useConsoleVariants } from '@/lib/motion';
 
@@ -185,7 +186,11 @@ export function statusToLabel(
   return { label: 'Offline', tone: 'idle' };
 }
 
-function eventFromMessage(msg: RealtimeAlertMessage, fallbackId: number): LiveEvent | null {
+function eventFromMessage(
+  msg: RealtimeAlertMessage,
+  fallbackId: number,
+  fallbackSource = 'Sentinel',
+): LiveEvent | null {
   // The realtime service acknowledges every connection, even on an idle
   // channel. That control frame is not a detection or an alert detail link.
   if (!msg || msg.type === 'connected') return null;
@@ -206,7 +211,7 @@ function eventFromMessage(msg: RealtimeAlertMessage, fallbackId: number): LiveEv
     inner.source_system ??
     (payload as { source?: string }).source ??
     (payload as { source_system?: string }).source_system ??
-    'AiSOC';
+    fallbackSource;
 
   const tsRaw = msg.timestamp ? Date.parse(msg.timestamp) : Date.now();
   const receivedAt = Number.isFinite(tsRaw) ? tsRaw : Date.now();
@@ -221,6 +226,7 @@ function eventFromMessage(msg: RealtimeAlertMessage, fallbackId: number): LiveEv
 }
 
 export function LiveFeedPanel() {
+  const { t } = useLocale();
   // Ambient feed motion (UI program Phase 1): rows settle in with the shared
   // rowEnter cascade; reduced motion collapses it to an opacity fade.
   const feedRowVariants = useConsoleVariants(rowEnter);
@@ -234,13 +240,13 @@ export function LiveFeedPanel() {
   useEffect(() => {
     if (!last) return;
     counterRef.current += 1;
-    const next = eventFromMessage(last, counterRef.current);
+    const next = eventFromMessage(last, counterRef.current, t('brand.name'));
     if (!next) return;
     setEvents((prev) => {
       if (prev.some((e) => e.id === next.id)) return prev;
       return [next, ...prev].slice(0, MAX_VISIBLE);
     });
-  }, [last]);
+  }, [last, t]);
 
   // Tick the clock every second so relative timestamps stay current.
   useEffect(() => {

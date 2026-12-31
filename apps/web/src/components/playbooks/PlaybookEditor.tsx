@@ -29,6 +29,7 @@ import { AUTHORABLE_STEP_TYPES, defaultParamsFor } from './stepSchemas';
 import { ContextualActions } from '@/components/copilot/ContextualActions';
 import { useHistoryState } from '@/hooks/useHistoryState';
 import { apiFetch, authedFetcher } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 /**
  * What the palette offers. Derived from the registry, and filtered on
@@ -97,13 +98,14 @@ const EMPTY_PLAYBOOK: Playbook = {
   tags: [],
   trigger: { on: 'manual' },
   steps: [],
-  author: 'AiSOC',
+  author: 'Sentinel',
   enabled: true,
   created_at: '',
   updated_at: '',
 };
 
 export function PlaybookEditor({ playbookId }: PlaybookEditorProps) {
+  const { t } = useLocale();
   const router = useRouter();
   const isNew = playbookId === 'new';
 
@@ -434,7 +436,7 @@ export function PlaybookEditor({ playbookId }: PlaybookEditorProps) {
                 name: s.name,
               })),
             }}
-            eyebrow="Ask AiSOC about this playbook"
+            eyebrow={`Ask ${t('brand.name')} about this playbook`}
           />
         </div>
       ) : null}

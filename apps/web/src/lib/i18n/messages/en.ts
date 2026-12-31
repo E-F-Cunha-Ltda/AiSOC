@@ -13,6 +13,10 @@
  */
 
 export const en = {
+  brand: {
+    name: 'Sentinel',
+  },
+
   common: {
     save: 'Save',
     cancel: 'Cancel',

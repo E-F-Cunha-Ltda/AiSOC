@@ -24,6 +24,7 @@ import { ContextualActions } from '@/components/copilot/ContextualActions';
 import { SimpleRuleBuilder } from '@/components/detections/SimpleRuleBuilder';
 import { RuleExceptions } from './RuleExceptions';
 import { RuleFixturesPanel } from '@/components/detections/RuleFixturesPanel';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
@@ -71,7 +72,7 @@ tags:
   yara: `rule MySuspiciousBinary
 {
     meta:
-        author = "AiSOC"
+        author = "Sentinel"
         description = "Detects an embedded marker"
     strings:
         $a = "evil_marker"
@@ -117,6 +118,7 @@ interface RuleEditorProps {
 }
 
 export function RuleEditor({ mode, ruleId }: RuleEditorProps) {
+  const { t } = useLocale();
   const router = useRouter();
 
   // Load existing rule when editing
@@ -672,7 +674,7 @@ export function RuleEditor({ mode, ruleId }: RuleEditorProps) {
             hit_count: data.hitCount,
             last_triggered_at: data.lastTriggeredAt,
           }}
-          eyebrow="Ask AiSOC about this rule"
+              eyebrow={`Ask ${t('brand.name')} about this rule`}
         />
       ) : null}
 

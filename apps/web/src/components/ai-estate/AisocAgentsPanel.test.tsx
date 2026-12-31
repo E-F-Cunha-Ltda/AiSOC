@@ -59,14 +59,14 @@ describe("AisocAgentsPanel", () => {
   it("says a failed read failed, not that nothing happened", () => {
     swrState.error = new Error("500 Internal Server Error");
     render(<AisocAgentsPanel />);
-    expect(screen.getByText(/Could not load AiSOC's own agent activity/)).toBeInTheDocument();
+    expect(screen.getByText(/Could not load Sentinel's own agent activity/)).toBeInTheDocument();
     expect(screen.queryByText(/Nothing has been seen/)).not.toBeInTheDocument();
   });
 
   it("says nothing has been seen and how reporting is switched on", () => {
     swrState.data = { ...seen, seen: false, agents: [], rules: [], recentAlerts: [] };
     render(<AisocAgentsPanel />);
-    expect(screen.getByText(/Nothing has been seen from AiSOC's own agents/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing has been seen from Sentinel's own agents/)).toBeInTheDocument();
     expect(screen.getByText("AISOC_AGENT_SELF_OBSERVATION")).toBeInTheDocument();
   });
 

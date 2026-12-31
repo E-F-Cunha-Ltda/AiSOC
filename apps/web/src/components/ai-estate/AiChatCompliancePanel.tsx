@@ -30,6 +30,7 @@
 import { useEffect, useState } from "react";
 import useSWR, { mutate } from "swr";
 import { apiFetch, apiHeaders } from "@/lib/api";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 
 const CONFIG_URL = "/api/v1/ai-chat-compliance/config";
 const LABELS_URL = "/api/v1/ai-chat-compliance/content-labels";
@@ -77,6 +78,7 @@ async function getJson<T>(url: string): Promise<T> {
 }
 
 export function AiChatCompliancePanel() {
+  const { t } = useLocale();
   const config = useSWR<Config>(CONFIG_URL, getJson);
   const labels = useSWR<LabelList>(LABELS_URL, getJson);
 
@@ -142,7 +144,7 @@ export function AiChatCompliancePanel() {
         <h2 className="font-semibold">Enterprise AI chat compliance</h2>
         <p className="mt-1 text-sm text-neutral-400">
           Reads your AI provider&apos;s compliance API for the directory, projects and activity feed. Off
-          until you add a key here. AiSOC stores classification labels and one 280-character masked
+          until you add a key here. {t('brand.name')} stores classification labels and one 280-character masked
           snippet per conversation, never the conversation.
         </p>
       </header>

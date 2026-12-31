@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import { onboardingApi, type OnboardingStatus, type SampleDataResult } from '@/lib/api';
 import { ModelPlacement } from './ModelPlacement';
 import { clsx } from 'clsx';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 /**
  * What a new tenant still has to do, and a way to see the product work
@@ -41,6 +42,7 @@ import { clsx } from 'clsx';
  * most of its effort avoiding.
  */
 export function SetupChecklist({ compact = false }: { compact?: boolean }) {
+  const { t } = useLocale();
   const { data, error, isLoading, mutate } = useSWR<OnboardingStatus>(
     'onboarding-status',
     onboardingApi.status,
@@ -108,7 +110,7 @@ export function SetupChecklist({ compact = false }: { compact?: boolean }) {
           <p className="mt-1 text-sm text-slate-400">
             {remaining === 0
               ? 'A source is connected and alerts are arriving from it.'
-              : `${remaining} step${remaining === 1 ? '' : 's'} left before AiSOC is working on your own data.`}
+              : `${remaining} step${remaining === 1 ? '' : 's'} left before ${t('brand.name')} is working on your own data.`}
           </p>
         </div>
       </div>
@@ -194,7 +196,7 @@ export function SetupChecklist({ compact = false }: { compact?: boolean }) {
 
       {data.sample_data_loaded && (
         <p className="mt-4 text-xs text-slate-500">
-          Sample alerts are attributed to &quot;AiSOC&quot; in the source column, so you can tell
+          Sample alerts are attributed to &quot;{t('brand.name')}&quot; in the source column, so you can tell
           them from real telemetry anywhere in the console. Connecting a real source is still
           the next step.
         </p>
