@@ -26,6 +26,7 @@ from datetime import UTC, datetime
 
 import pytest
 from app.api.v1.endpoints.alerts import AlertResponse
+from app.models.alert import Alert
 
 
 def _make_alert_payload(**overrides) -> dict:
@@ -67,6 +68,20 @@ def _make_alert_payload(**overrides) -> dict:
     }
     base.update(overrides)
     return base
+
+
+def test_triage_groundedness_is_exposed_by_the_alert_contract():
+    """The console's Automated Triage block reads this field directly.
+
+    Migration 051 stores the score on alerts and the UI maps
+    ``triage_groundedness`` into ``triageGroundedness``. Without it on the
+    ORM/response the API drops the measured score and the console shows
+    "not assessed" even when the row has one.
+    """
+    assert "triage_groundedness" in Alert.__table__.columns
+    measured = AlertResponse.model_validate(_make_alert_payload(triage_groundedness=0.75))
+    assert measured.triage_groundedness == 0.75
+    assert AlertResponse.model_validate(_make_alert_payload()).triage_groundedness is None
 
 
 # ─── Severity ladder ──────────────────────────────────────────────────────────

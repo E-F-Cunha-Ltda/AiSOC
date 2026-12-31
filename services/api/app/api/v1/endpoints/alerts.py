@@ -93,6 +93,10 @@ class AlertResponse(BaseModel):
     ai_score: float | None
     ai_summary: str | None
     ai_recommendations: list
+    # Fraction in [0, 1] of indicators cited by the triage rationale that the
+    # evidence actually contained (migration 051). None = not assessed; the
+    # console renders that as "not assessed", never as a zero score.
+    triage_groundedness: float | None = None
     # Fusion confidence (W3). `confidence` is an integer 0-100; the band is
     # carried in `confidence_label` (high/medium/low) and the contributing
     # factors in `confidence_rationale`. All three can be NULL for legacy
