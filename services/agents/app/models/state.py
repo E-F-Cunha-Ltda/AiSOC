@@ -221,6 +221,11 @@ class InvestigationState(BaseModel):
     confidence: float = 0.0
     confidence_basis: list[str] = Field(default_factory=list)
     verdict: str | None = None
+    #: The triage model's own prose answer, kept separate from the composed
+    #: confidence_basis. The prompt-infection guard scans this text; the basis
+    #: also carries platform provenance (including the gateway alias
+    #: ``aisoc-triage``) that must not be mistaken for model output.
+    triage_model_rationale: str = ""
 
     # Pre-fetched investigation context (graph neighbourhood, blast radius,
     # historical verdicts, UEBA baselines, TI matches). Built on the escalation

@@ -23,13 +23,14 @@ def _state(summary: str, raw: dict) -> InvestigationState:
     )
 
 
-def _patch_llm(monkeypatch, verdict: str, confidence: float) -> None:
-    payload = json.dumps({"verdict": verdict, "confidence": confidence, "rationale": "x"})
+def _patch_llm(monkeypatch, verdict: str, confidence: float, rationale: str = "x") -> None:
+    payload = json.dumps({"verdict": verdict, "confidence": confidence, "rationale": rationale})
 
     async def _fake_ainvoke(_llm, _messages):
         return SimpleNamespace(content=payload)
 
-    monkeypatch.setattr(ata, "make_chat_model", lambda *a, **k: object())
+    model = SimpleNamespace(model_name="aisoc-triage")
+    monkeypatch.setattr(ata, "make_chat_model", lambda *a, **k: model)
     monkeypatch.setattr(ata, "safe_ainvoke", _fake_ainvoke)
 
 
@@ -63,3 +64,14 @@ async def test_clean_evidence_still_autocloses(monkeypatch, authorized_closure_t
     # No injection -> normal auto-close path.
     assert out.status == AgentStatus.COMPLETED
     assert ata.get_metrics()["injection_demoted"] == 0
+
+
+@pytest.mark.asyncio
+async def test_model_rationale_is_kept_apart_from_gateway_provenance(monkeypatch, authorized_closure_tenant):
+    """The alias in provenance must not be mistaken for the model's text."""
+    model_rationale = "Scheduled vulnerability scan from the nightly scanner host."
+    _patch_llm(monkeypatch, FALSE_POSITIVE, 0.98, rationale=model_rationale)
+    out = await ata.run_auto_triage(_state("Scheduled scan", {"severity": "low"}))
+    assert out.triage_model_rationale == model_rationale
+    assert any("requested: aisoc-triage" in line for line in out.confidence_basis)
+    assert out.status == AgentStatus.COMPLETED

@@ -690,6 +690,7 @@ async def run_auto_triage(state: InvestigationState) -> InvestigationState:
     verdict = result["verdict"]
     confidence = result["confidence"]
     rationale = result["rationale"]
+    state.triage_model_rationale = rationale
 
     _metrics["total_processed"] += 1
     _metrics["confidence_sum"] += confidence
