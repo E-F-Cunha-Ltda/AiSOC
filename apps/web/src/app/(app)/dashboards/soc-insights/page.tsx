@@ -24,7 +24,7 @@ import { LearningCurvePanel } from '@/components/soc-insights/LearningCurvePanel
 import { SOCInsightsView } from '@/components/soc-insights/SOCInsightsView';
 
 export const metadata = {
-  title: 'SOC Insights | AiSOC',
+  title: 'SOC Insights | Sentinel',
 };
 
 export default function SOCInsightsPage() {

@@ -32,6 +32,7 @@ import {
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 // ─── Sources ──────────────────────────────────────────────────────────────────
 
@@ -458,11 +459,12 @@ function EventsExplorer() {
 // ─── The query, shown ─────────────────────────────────────────────────────────
 
 function QueryDisclosure({ answer }: { answer: NlQueryExecuteResponse }) {
+  const { t } = useLocale();
   const store =
     answer.executed_against === 'elasticsearch'
       ? 'your connected Elasticsearch'
       : answer.executed_against === 'lake'
-        ? "AiSOC's event lake"
+        ? `${t('brand.name')}'s event lake`
         : null;
 
   return (

@@ -3,7 +3,8 @@
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 
-import { DEFAULT_BRANDING, useBranding } from '@/hooks/useBranding';
+import { useBranding } from '@/hooks/useBranding';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 /**
  * Put the organisation's product name in the browser tab.
@@ -20,14 +21,13 @@ import { DEFAULT_BRANDING, useBranding } from '@/hooks/useBranding';
  */
 export function BrandedDocumentTitle() {
   const { branding } = useBranding();
+  const { t } = useLocale();
   const pathname = usePathname();
+  const brand = branding.is_white_labelled ? branding.product_name : t('brand.name');
 
   useEffect(() => {
-    if (!branding.is_white_labelled) return;
-    const platform = DEFAULT_BRANDING.product_name;
-    if (!document.title.includes(platform)) return;
-    document.title = document.title.split(platform).join(branding.product_name);
-  }, [branding.is_white_labelled, branding.product_name, pathname]);
+    document.title = document.title.replace(/\b(?:AiSOC|Sentinel|Sentinela)\b/g, brand);
+  }, [brand, pathname]);
 
   return null;
 }

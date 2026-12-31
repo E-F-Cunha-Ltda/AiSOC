@@ -34,6 +34,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { clsx } from 'clsx';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import toast from 'react-hot-toast';
 import {
   connectorsApi,
@@ -606,6 +607,7 @@ function OAuthPanel({
   entry: ConnectorCatalogEntry;
   instanceName: string;
 }) {
+  const { t } = useLocale();
   const [appView, setAppView] = useState<OAuthAppView | null>(null);
   const [loadingApp, setLoadingApp] = useState(true);
   const [appLoadError, setAppLoadError] = useState<string | null>(null);
@@ -705,7 +707,7 @@ function OAuthPanel({
           </p>
           <p className="text-xs text-gray-400 mt-1 leading-relaxed">
             Recommended. We&apos;ll redirect you to {entry.connector_name} to grant access, then
-            store the rotated tokens in the AiSOC vault. No long-lived secrets to paste.
+            store the rotated tokens in the {t('brand.name')} vault. No long-lived secrets to paste.
           </p>
         </div>
         {appView && !showRegisterForm && (
@@ -1120,6 +1122,7 @@ function VerifyStep({
   connector: Connector;
   onDone: () => void;
 }) {
+  const { t } = useLocale();
   const [lastEvent, setLastEvent] = useState<ConnectorLastEvent | null>(null);
   const [pollError, setPollError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -1206,7 +1209,7 @@ function VerifyStep({
             <p className="text-xs text-gray-400 mt-1 leading-relaxed">
               {arrived ? (
                 <>
-                  AiSOC received the first event from{' '}
+                  {t('brand.name')} received the first event from{' '}
                   <span className="text-gray-200">{connector.name}</span>. The connector is
                   healthy and on its normal poll cadence.
                 </>
@@ -1219,7 +1222,7 @@ function VerifyStep({
                 </>
               ) : (
                 <>
-                  AiSOC is polling <span className="text-gray-200">{connector.name}</span> on
+                  {t('brand.name')} is polling <span className="text-gray-200">{connector.name}</span> on
                   its configured cadence. The first batch usually lands within a minute or two.
                 </>
               )}
@@ -1307,6 +1310,7 @@ export function AddConnectorModal({
   primedConnectorId,
   activeCategory,
 }: AddConnectorModalProps) {
+  const { t } = useLocale();
   const [step, setStep] = useState<WizardStep>('pick');
   const [catalog, setCatalog] = useState<ConnectorCatalogEntry[] | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
@@ -1551,7 +1555,7 @@ export function AddConnectorModal({
                   </h2>
                   <p className="text-xs text-gray-500 mt-0.5">
                     {step === 'pick'
-                      ? 'Pick a security tool to connect. Credentials are encrypted with the AiSOC vault.'
+                      ? `Pick a security tool to connect. Credentials are encrypted with the ${t('brand.name')} vault.`
                       : step === 'configure'
                         ? 'Credentials are tested against the upstream API and only saved on success.'
                         : 'Watching for the first event to land. This is normally seconds for high-volume sources.'}

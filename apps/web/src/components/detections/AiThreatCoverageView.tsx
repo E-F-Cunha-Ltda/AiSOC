@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import useSWR from 'swr';
 import clsx from 'clsx';
 import { aiThreatCoverageApi, type AiCoverageFramework, type AiCoverageItem, type AiCoverageStatus } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 const STATUS_LABEL: Record<AiCoverageStatus, string> = {
   covered: 'Covered',
@@ -63,6 +64,7 @@ function ItemCard({ item, parentName }: { item: AiCoverageItem; parentName?: str
 
 /** ATLAS techniques and OWASP LLM risks, with the rules that detect each. */
 export function AiThreatCoverageView() {
+  const { t } = useLocale();
   const { data, error, isLoading } = useSWR('ai-threat-coverage', () => aiThreatCoverageApi.get(), {
     shouldRetryOnError: false,
   });
@@ -91,7 +93,7 @@ export function AiThreatCoverageView() {
       <header className="mb-6">
         <h1 className="text-2xl font-bold text-white">AI threat coverage</h1>
         <p className="mt-2 max-w-3xl text-sm text-gray-400">
-          Which AI-specific threats the rules AiSOC loads detect. A technique counts as covered only by a loaded rule
+          Which AI-specific threats the rules {t('brand.name')} loads detect. A technique counts as covered only by a loaded rule
           tagged for it. Coverage that comes only from a generic ATT&CK rule is shown separately.
         </p>
       </header>

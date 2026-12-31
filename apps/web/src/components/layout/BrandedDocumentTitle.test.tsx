@@ -86,14 +86,12 @@ describe('the console tab title', () => {
     await waitFor(() => expect(document.title).toBe('Honeytokens | Acme Shield'));
   });
 
-  it('leaves an unbranded deployment alone', async () => {
+  it('shows the default Sentinel brand on an unbranded deployment', async () => {
     state.response = { ...state.response, product_name: 'AiSOC', is_white_labelled: false };
     document.title = 'Honeytokens | AiSOC';
 
     mountConsole();
 
-    // The negative control. Rewriting unconditionally would be invisible
-    // today and a silent corruption the moment the platform default moves.
-    await waitFor(() => expect(document.title).toBe('Honeytokens | AiSOC'));
+    await waitFor(() => expect(document.title).toBe('Honeytokens | Sentinel'));
   });
 });

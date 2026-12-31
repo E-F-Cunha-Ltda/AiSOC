@@ -23,6 +23,7 @@
 import { useState } from "react";
 import useSWR, { mutate } from "swr";
 import { apiFetch, apiHeaders } from "@/lib/api";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 
 const KINDS = [
   { value: "", label: "All kinds" },
@@ -104,6 +105,7 @@ function SanctionBadge({ sanctioned }: { sanctioned: boolean | null }) {
 }
 
 export default function AiEstateView() {
+  const { t } = useLocale();
   const [kind, setKind] = useState<string>("");
   const [unlinkedOnly, setUnlinkedOnly] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -130,7 +132,7 @@ export default function AiEstateView() {
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-100">AI estate</h1>
         <p className="text-sm text-gray-500 mt-1">
-          What AiSOC has observed running, not what was registered. The interesting row is the one nobody
+          What {t('brand.name')} has observed running, not what was registered. The interesting row is the one nobody
           declared.
         </p>
       </div>
@@ -176,7 +178,7 @@ export default function AiEstateView() {
           </div>
         ) : !data?.items?.length ? (
           <div className="p-8 text-center text-sm text-gray-500">
-            No AI assets observed yet. AiSOC builds this list from AI runtime telemetry, endpoint process
+            No AI assets observed yet. {t('brand.name')} builds this list from AI runtime telemetry, endpoint process
             activity and provider audit logs — if none of those is connected, this stays empty whatever is
             running.
           </div>

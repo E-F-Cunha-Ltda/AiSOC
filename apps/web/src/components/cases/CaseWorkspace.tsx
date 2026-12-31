@@ -59,6 +59,7 @@ import { ContextualActions } from "@/components/copilot/ContextualActions";
 import { canUseDemoData } from "@/lib/demoFallback";
 import { useUrlTab } from "@/hooks/useUrlTab";
 import { useCaseComments } from "./useCaseComments";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 
 type WorkspaceTab =
   | "overview"
@@ -343,6 +344,7 @@ function TaskRow({ task, statusDisabled, onChangeStatus }: TaskRowProps) {
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
 export function CaseWorkspace({ caseId }: { caseId: string }) {
+  const { t } = useLocale();
   const { mutate: mutateCaseCache } = useSWRConfig();
   const [activeTab, setActiveTab] = useUrlTab(VALID_TABS, "overview");
   const { data, error, isLoading, mutate } = useSWR<Case>(
@@ -1110,7 +1112,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
               updated_at: caseRecord.updatedAt,
               due_at: caseRecord.dueAt,
             }}
-            eyebrow="Ask AiSOC about this case"
+            eyebrow={`Ask ${t('brand.name')} about this case`}
           />
 
           {/* Depth 9.4 — one action opens a Slack or Teams channel for this case

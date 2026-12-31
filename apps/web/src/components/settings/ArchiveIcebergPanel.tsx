@@ -69,7 +69,7 @@ export function ArchiveIcebergPanel() {
         </h3>
         <p className="text-gray-500 mt-1">
           Each verified month of the archive is added to an Apache Iceberg table in your bucket, so
-          any Iceberg engine can read it without AiSOC.
+          any Iceberg engine can read it without the console.
         </p>
       </div>
       {error ? (

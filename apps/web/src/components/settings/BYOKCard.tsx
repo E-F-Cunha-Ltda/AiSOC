@@ -437,7 +437,7 @@ export function BYOKCard({
               )}
             </div>
             <p className="mt-1 text-xs text-gray-500">
-              Per-tenant override for this AiSOC workspace. The platform
+              Per-tenant override for this workspace. The platform
               uses these settings instead of the pod-level defaults.
             </p>
           </div>

@@ -15,6 +15,7 @@
 import { useState, useSyncExternalStore } from "react";
 import useSWR, { mutate } from "swr";
 import { apiFetch, apiHeaders } from "@/lib/api";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 
 export const REMOTE_AGENTS_URL = "/api/v1/a2a/remote-agents";
 export const DELEGATIONS_URL = "/api/v1/a2a/delegations";
@@ -72,6 +73,7 @@ const STATE_LABEL: Record<string, string> = {
 };
 
 export default function A2aView() {
+  const { t } = useLocale();
   const agents = useSWR<RemoteAgent[]>(REMOTE_AGENTS_URL, getJson);
   const delegations = useSWR<Delegation[]>(DELEGATIONS_URL, getJson);
   const [cardUrl, setCardUrl] = useState("");
@@ -153,21 +155,21 @@ export default function A2aView() {
       <div>
         <h1 className="text-2xl font-bold text-gray-100">Agent-to-Agent</h1>
         <p className="text-sm text-gray-500 mt-1">
-          Other agents can ask AiSOC to investigate a case or report a triage verdict over A2A, and AiSOC can hand work
+          Other agents can ask {t('brand.name')} to investigate a case or report a triage verdict over A2A, and {t('brand.name')} can hand work
           to outside agents on behalf of a case.
         </p>
       </div>
 
       <section aria-labelledby="a2a-inbound" className="border border-gray-700 rounded-lg p-4 bg-gray-900/60 text-sm">
         <h2 id="a2a-inbound" className="text-lg font-semibold text-gray-100 mb-2">
-          AiSOC as an agent
+          {t('brand.name')} as an agent
         </h2>
         <p className="text-gray-400">
           Agent Card: <code className="text-gray-200">{origin}/.well-known/agent-card.json</code>
         </p>
         <p className="text-gray-400 mt-1">
           Skills: <span className="text-gray-200">investigate-case</span> (needs cases:write) and{" "}
-          <span className="text-gray-200">alert-verdict</span> (needs alerts:read). Callers authenticate with an AiSOC API
+          <span className="text-gray-200">alert-verdict</span> (needs alerts:read). Callers authenticate with an {t('brand.name')} API
           key; scope the key to what the calling agent should be able to do.
         </p>
       </section>

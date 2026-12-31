@@ -19,6 +19,7 @@ import { Command } from 'cmdk';
 import { AnimatePresence, motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { SHOW_SHORTCUTS_EVENT } from './ShortcutOverlay';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 /** Window event the alerts view listens on for palette-driven tab flips. */
 export const ALERTS_VIEW_MODE_EVENT = 'aisoc:alerts-view-mode';
@@ -88,6 +89,8 @@ export function CommandPalette() {
   const [recent, setRecent] = useState<string[]>([]);
   const router = useRouter();
   const pathname = usePathname();
+  const { t } = useLocale();
+  const brand = t('brand.name');
 
   // Hotkey: ⌘K / Ctrl+K toggles. Ignore when the user is typing in Monaco
   // (the inline detection rule editor) so we don't hijack the editor's own
@@ -148,7 +151,7 @@ export function CommandPalette() {
       items: [
         {
           id: 'action:copilot',
-          label: 'Ask AiSOC Copilot',
+          label: `Ask ${brand} Copilot`,
           hint: 'Open the floating Copilot dock',
           shortcut: ['⌘', 'J'],
           keywords: ['ai', 'copilot', 'assistant', 'investigate'],
@@ -297,7 +300,7 @@ export function CommandPalette() {
             className="surface-glass relative w-full max-w-xl rounded-xl border shadow-2xl shadow-black/50 overflow-hidden"
           >
             <Command
-              label="AiSOC command palette"
+              label={`${brand} command palette`}
               loop
               className="flex flex-col"
             >
@@ -381,7 +384,7 @@ export function CommandPalette() {
                     select
                   </span>
                 </div>
-                <span className="hidden sm:inline">AiSOC · ⌘K to toggle</span>
+                <span className="hidden sm:inline">{brand} · ⌘K to toggle</span>
               </div>
             </Command>
           </motion.div>

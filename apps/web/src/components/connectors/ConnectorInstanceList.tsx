@@ -16,6 +16,7 @@
  */
 
 import { clsx } from 'clsx';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonCard } from '@/components/ui/Skeleton';
 import type { Connector } from '@/lib/api';
@@ -389,6 +390,7 @@ export function ConnectorInstanceList({
   onConfigure,
   onDelete,
 }: ConnectorInstanceListProps) {
+  const { t } = useLocale();
   if (isLoading) {
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -428,7 +430,7 @@ export function ConnectorInstanceList({
         // `h3` skips a level and fails the axe-core heading-order gate.
         headingLevel="h2"
         title="No connectors yet"
-        description="Connect your first security tool to start ingesting alerts. Credentials are encrypted at rest with the AiSOC vault."
+      description={`Connect your first security tool to start ingesting alerts. Credentials are encrypted at rest with the ${t('brand.name')} vault.`}
         action={
           <button
             type="button"

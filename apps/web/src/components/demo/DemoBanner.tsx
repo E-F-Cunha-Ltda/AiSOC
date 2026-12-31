@@ -14,6 +14,7 @@
 
 import { isDemoMode, demoBannerMessage } from '@/lib/demoMode';
 import { docs } from '@/lib/docs';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 interface DemoBannerProps {
   /**
@@ -26,6 +27,7 @@ interface DemoBannerProps {
 }
 
 export function DemoBanner({ demoMode }: DemoBannerProps = {}) {
+  const { t } = useLocale();
   if (!(demoMode ?? isDemoMode())) return null;
 
   return (
@@ -52,7 +54,7 @@ export function DemoBanner({ demoMode }: DemoBannerProps = {}) {
         rel="noopener noreferrer"
         className="underline underline-offset-2 hover:text-amber-100 transition-colors"
       >
-        Self-host AiSOC
+        Self-host {t('brand.name')}
       </a>
     </div>
   );

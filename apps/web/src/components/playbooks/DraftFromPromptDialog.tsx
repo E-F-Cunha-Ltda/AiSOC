@@ -34,6 +34,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Playbook } from './types';
 import { apiFetch } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 const SUGGESTIONS: { label: string; prompt: string }[] = [
   {
@@ -65,6 +66,7 @@ export interface DraftFromPromptDialogProps {
 }
 
 export function DraftFromPromptDialog({ open, onClose }: DraftFromPromptDialogProps) {
+  const { t } = useLocale();
   const router = useRouter();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -156,7 +158,7 @@ export function DraftFromPromptDialog({ open, onClose }: DraftFromPromptDialogPr
               Draft a playbook from a prompt
             </h2>
             <p className="mt-0.5 text-xs text-gray-500">
-              Describe what should happen — AiSOC drafts the DAG, you review and save.
+              Describe what should happen — {t('brand.name')} drafts the DAG, you review and save.
             </p>
           </div>
           <button

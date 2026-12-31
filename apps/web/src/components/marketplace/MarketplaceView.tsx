@@ -7,6 +7,7 @@ import { EmptyState, EmptyStateIcons } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { formatTagLabel } from './tagLabel';
 import { apiFetch, AUTH_TOKEN_KEY } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -190,9 +191,10 @@ function TypeBadge({ type }: { type: string }) {
 }
 
 function VerifiedBadge() {
+  const { t } = useLocale();
   return (
     <span
-      title="Verified by AiSOC team"
+      title={`Verified by ${t('brand.name')} team`}
       className="inline-flex items-center gap-0.5 rounded border border-emerald-700/60 bg-emerald-900/30 px-1.5 py-0.5 text-xs font-medium text-emerald-300"
     >
       Verified
@@ -632,6 +634,7 @@ async function fetchInstalled(url: string): Promise<InstalledResponse | null> {
 }
 
 export function MarketplaceView() {
+  const { t } = useLocale();
   const { data, error, isLoading } = useSWR<MarketplaceIndex>(
     '/marketplace/index.json',
     fetcher,
@@ -991,10 +994,10 @@ export function MarketplaceView() {
         <div className="min-w-[280px] flex-1">
           <h1 className="text-2xl font-bold text-zinc-100">Marketplace</h1>
           <p className="mt-1 text-sm text-zinc-400">
-            Browse and install detection rules, response playbooks, and plugins shipped with AiSOC. Every entry is generated directly from the
+            Browse and install detection rules, response playbooks, and plugins shipped with {t('brand.name')}. Every entry is generated directly from the
             repo&rsquo;s <code className="text-zinc-300">detections/</code>,{' '}
             <code className="text-zinc-300">playbooks/</code> and{' '}
-            <code className="text-zinc-300">plugins/</code> trees, so what you see here is what your AiSOC instance has on disk.
+            <code className="text-zinc-300">plugins/</code> trees, so what you see here is what your {t('brand.name')} instance has on disk.
           </p>
           <p className="mt-2 text-sm text-zinc-400">
             <span className="font-medium text-amber-300">On disk is not the same as running.</span>{' '}
@@ -1154,7 +1157,7 @@ export function MarketplaceView() {
             content. Users opt into imported/beta/community explicitly. */}
         <div
           className="flex gap-1 rounded-lg border border-zinc-700 bg-zinc-800 p-1"
-          title="Stable = native AiSOC content. Imported = upstream rules (SigmaHQ, Splunk, Chronicle, CAR), parseable but not fixture-tested. Beta = working but partial. Community = third-party."
+          title={`Stable = native ${t('brand.name')} content. Imported = upstream rules (SigmaHQ, Splunk, Chronicle, CAR), parseable but not fixture-tested. Beta = working but partial. Community = third-party.`}
         >
           {(['all', 'stable', 'beta', 'imported', 'community'] as const).map((t) => {
             const count = tierCounts[t];

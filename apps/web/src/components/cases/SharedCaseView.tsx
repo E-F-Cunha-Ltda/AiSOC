@@ -10,6 +10,7 @@
  */
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 
 interface SharedCase {
   case: { caseNumber: string | null; title: string; description: string | null; severity: string | null; status: string | null; updatedAt: string | null };
@@ -22,6 +23,7 @@ interface SharedCase {
 const noop = () => () => {};
 
 export default function SharedCaseView() {
+  const { t } = useLocale();
   const token = useSyncExternalStore(
     noop,
     () => window.location.hash.replace(/^#/, ""),
@@ -75,7 +77,7 @@ export default function SharedCaseView() {
     <main className="min-h-screen bg-gray-950 text-gray-200 p-6">
       <div className="max-w-4xl mx-auto space-y-6">
         <header>
-          <p className="text-xs uppercase tracking-wide text-gray-500">Shared from AiSOC</p>
+          <p className="text-xs uppercase tracking-wide text-gray-500">Shared from {t('brand.name')}</p>
           {view ? (
             <h1 className="text-2xl font-bold text-gray-100">
               {view.case.caseNumber ? `${view.case.caseNumber}: ` : ""}

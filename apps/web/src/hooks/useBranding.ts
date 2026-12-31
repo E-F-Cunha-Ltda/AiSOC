@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import useSWR from 'swr';
 
 import { type Branding, brandingApi } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 /**
  * The platform appearance, used while the request is in flight and if it fails.
@@ -14,19 +15,20 @@ import { type Branding, brandingApi } from '@/lib/api';
  * every page load flash a nameless product.
  */
 export const DEFAULT_BRANDING: Branding = {
-  product_name: 'AiSOC',
+  product_name: 'Sentinel',
   primary_color: '#2563EB',
   accent_color: '#7C3AED',
   support_email: null,
   support_url: null,
-  sender_name: 'AiSOC',
-  footer_text: 'AiSOC — open-source AI Security Operations Center.',
+  sender_name: 'Sentinel',
+  footer_text: 'Sentinel — open-source AI Security Operations Center.',
   logo_url: null,
   org_id: null,
   is_white_labelled: false,
 };
 
 export function useBranding(): { branding: Branding; isLoading: boolean } {
+  const { t } = useLocale();
   const { data, isLoading } = useSWR<Branding>('branding', () => brandingApi.get(), {
     // Branding moves when an administrator moves it, which is rare.
     // Revalidating on focus would put a request behind every tab switch for
@@ -35,7 +37,20 @@ export function useBranding(): { branding: Branding; isLoading: boolean } {
     dedupingInterval: 300_000,
   });
 
-  return { branding: data ?? DEFAULT_BRANDING, isLoading };
+  const source = data ?? DEFAULT_BRANDING;
+  const localBrand = t('brand.name');
+  // The Sentinel deployment follows the language chosen in CloudPilot even
+  // when the instance has no white-label branding of its own.
+  const branding = source.is_white_labelled
+    ? source
+    : {
+        ...source,
+        product_name: localBrand,
+        sender_name: localBrand,
+        footer_text: `${localBrand} — open-source AI Security Operations Center.`,
+      };
+
+  return { branding, isLoading };
 }
 
 /**

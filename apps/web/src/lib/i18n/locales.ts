@@ -14,7 +14,7 @@
  * mapping is not derivable: Kurdish is written both ways depending on script.
  */
 
-export type LocaleCode = 'en' | 'ar' | 'fr';
+export type LocaleCode = 'en' | 'ar' | 'fr' | 'pt';
 
 export interface LocaleMeta {
   code: LocaleCode;
@@ -36,6 +36,7 @@ export const LOCALES: Record<LocaleCode, LocaleMeta> = {
    */
   ar: { code: 'ar', label: 'العربية', dir: 'rtl' },
   fr: { code: 'fr', label: 'Français', dir: 'ltr' },
+  pt: { code: 'pt', label: 'Português (Brasil)', dir: 'ltr' },
 };
 
 export const BASE_LOCALE: LocaleCode = 'en';

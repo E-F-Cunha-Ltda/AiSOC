@@ -123,7 +123,7 @@ export function SecurityLakePanel() {
           Amazon Security Lake
         </h3>
         <p className="text-gray-500 mt-1">
-          Deliver AiSOC findings to a Security Lake custom source as OCSF 1.3 Detection Findings in
+          Deliver findings to a Security Lake custom source as OCSF 1.3 Detection Findings in
           Parquet. Use the location, provider role and external ID Security Lake gave you when you
           registered the source.
         </p>

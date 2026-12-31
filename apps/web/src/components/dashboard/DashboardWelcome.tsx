@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import clsx from 'clsx';
@@ -32,6 +33,7 @@ import { demoDeeplink, isDemoMode } from '@/lib/demoMode';
  * rather than hard-coding the seeded id.
  */
 export function DashboardWelcome() {
+  const { t } = useLocale();
   const router = useRouter();
   const params = useSearchParams();
   const [open, setOpen] = useState(false);
@@ -80,14 +82,14 @@ export function DashboardWelcome() {
   return (
     <section
       role="region"
-      aria-label="Welcome to AiSOC"
+      aria-label={`Welcome to ${t('brand.name')}`}
       data-testid="dashboard-welcome"
       className="rounded-xl border border-brand-400/30 bg-gradient-to-br from-brand-500/10 to-brand-700/5 p-5"
     >
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-brand-300">
-            Welcome to AiSOC
+            Welcome to {t('brand.name')}
           </p>
           <h2 className="mt-1 text-lg font-semibold text-fg-primary">
             You&apos;re looking at a clean console. Here&apos;s how to make it useful.

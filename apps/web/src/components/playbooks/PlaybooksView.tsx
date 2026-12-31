@@ -26,6 +26,7 @@ import { demoFallback } from '@/lib/demoFallback';
 import { FailureBanner } from '@/components/ui/FailureBanner';
 import { describeApiFailure } from '@/lib/failure';
 import { apiFetch, authedFetcher } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 /** Filter snapshot stored by the backend as a saved-view preset. */
 type PlaybookFilterSnapshot = PlaybookGalleryFilters;
@@ -421,6 +422,7 @@ const MOCK_PLAYBOOKS: Playbook[] = [
 /* ─────────────────────────── Main ─────────────────────────── */
 
 export function PlaybooksView() {
+  const { t } = useLocale();
   const [tab, setTab] = useState<'playbooks' | 'runs' | 'community'>('playbooks');
   const { data, isLoading, error, mutate } = useSWR<Playbook[]>('/api/v1/playbooks', authedFetcher, {
     refreshInterval: 30000,
@@ -458,7 +460,7 @@ export function PlaybooksView() {
             type="button"
             onClick={() => setNlDialogOpen(true)}
             className="px-4 py-2 rounded-lg border border-blue-600/60 bg-blue-950/40 text-blue-300 hover:bg-blue-900/40 hover:text-blue-200 text-sm font-medium transition-colors"
-            title="T3.7 — describe a playbook in natural language and AiSOC drafts the DAG."
+            title={`T3.7 — describe a playbook in natural language and ${t('brand.name')} drafts the DAG.`}
           >
             ✨ Draft from prompt
           </button>

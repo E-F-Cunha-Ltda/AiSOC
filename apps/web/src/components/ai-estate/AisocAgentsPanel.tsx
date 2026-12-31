@@ -16,6 +16,7 @@
 import Link from "next/link";
 import useSWR from "swr";
 import { apiFetch, apiHeaders } from "@/lib/api";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 
 export const AISOC_AGENTS_URL = "/api/v1/ai-security/aisoc-agents";
 
@@ -71,12 +72,13 @@ const SEVERITY_CLASS: Record<string, string> = {
 };
 
 export function AisocAgentsPanel() {
+  const { t } = useLocale();
   const { data, error, isLoading } = useSWR<AisocAgentsObserved>(AISOC_AGENTS_URL, getJson, { refreshInterval: 30_000 });
 
   return (
     <section className="p-6 max-w-7xl mx-auto" aria-labelledby="aisoc-agents-heading">
       <h2 id="aisoc-agents-heading" className="text-lg font-semibold text-gray-100">
-        AiSOC&apos;s own agents
+        {t('brand.name')}&apos;s own agents
       </h2>
       <p className="text-sm text-gray-500 mt-1 mb-4">
         The agents that triage and investigate for you report each model and tool call here, and the AI runtime rules
@@ -86,10 +88,10 @@ export function AisocAgentsPanel() {
       {isLoading ? (
         <p className="text-sm text-gray-500">Loading…</p>
       ) : error ? (
-        <p className="text-sm text-red-400">Could not load AiSOC&apos;s own agent activity ({String(error.message ?? error)}).</p>
+        <p className="text-sm text-red-400">Could not load {t('brand.name')}&apos;s own agent activity ({String(error.message ?? error)}).</p>
       ) : !data || !data.seen ? (
         <div className="text-sm text-gray-400 border border-gray-700 rounded-lg p-4 bg-gray-900/60">
-          <p>Nothing has been seen from AiSOC&apos;s own agents for this tenant yet.</p>
+        <p>Nothing has been seen from {t('brand.name')}&apos;s own agents for this tenant yet.</p>
           <p className="text-gray-500 mt-1">
             They report once they run a triage or an investigation, provided the agents service has{" "}
             <code className="text-gray-300">AISOC_INGEST_BASE_URL</code> and a service token, and{" "}
@@ -128,7 +130,7 @@ export function AisocAgentsPanel() {
           <div>
             <h3 className="text-sm font-medium text-gray-300 mb-2">Rules that fired on them</h3>
             {data.rules.length === 0 ? (
-              <p className="text-sm text-gray-500">No AI runtime rule has fired on AiSOC&apos;s own agents.</p>
+      <p className="text-sm text-gray-500">No AI runtime rule has fired on {t('brand.name')}&apos;s own agents.</p>
             ) : (
               <ul className="space-y-1 text-sm">
                 {data.rules.map((r) => (

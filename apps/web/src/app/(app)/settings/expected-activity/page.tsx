@@ -10,7 +10,7 @@ import type { Metadata } from 'next';
 import { ExpectedActivitySettings } from './ExpectedActivitySettings';
 
 export const metadata: Metadata = {
-  title: 'Expected Activity | Settings | AiSOC',
+  title: 'Expected Activity | Settings | Sentinel',
 };
 
 export default function ExpectedActivitySettingsPage() {

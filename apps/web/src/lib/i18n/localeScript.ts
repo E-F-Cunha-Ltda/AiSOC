@@ -30,7 +30,7 @@ export const LOCALE_STORAGE_KEY = 'aisoc-locale';
 export const localeBootstrapScript = `
 (function () {
   try {
-    var directions = { en: 'ltr', ar: 'rtl', fr: 'ltr' };
+    var directions = { en: 'ltr', ar: 'rtl', fr: 'ltr', pt: 'ltr' };
     var stored = window.localStorage.getItem('${LOCALE_STORAGE_KEY}');
     var locale = Object.prototype.hasOwnProperty.call(directions, stored) ? stored : 'en';
     var root = document.documentElement;

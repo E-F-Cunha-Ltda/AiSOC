@@ -25,6 +25,7 @@ import {
   type MfaEnrollment,
 } from '@/lib/api';
 import { isDemoMode } from '@/lib/demoMode';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 type Phase = 'idle' | 'pending' | 'success' | 'error';
 
@@ -66,6 +67,8 @@ function sanitizeNext(raw: string | null | undefined): string {
 function LoginInner() {
   const router = useRouter();
   const search = useSearchParams();
+  const { t } = useLocale();
+  const brand = t('brand.name');
   const next = sanitizeNext(search?.get('next'));
 
   const [email, setEmail] = useState('');
@@ -222,7 +225,7 @@ async function landingRoute(requested: string): Promise<string> {
             <Link
               href="/"
               className="w-14 h-14 rounded-2xl bg-indigo-600 flex items-center justify-center mb-5 hover:bg-indigo-500 transition"
-              aria-label="Back to AiSOC home"
+              aria-label={`Back to ${brand} home`}
             >
               <svg
                 className="w-8 h-8 text-white"
@@ -239,7 +242,7 @@ async function landingRoute(requested: string): Promise<string> {
               </svg>
             </Link>
             <h1 className="text-2xl font-semibold tracking-tight">
-              Sign in to AiSOC
+              Sign in to {brand}
             </h1>
             <p className="text-sm text-zinc-400 mt-2 leading-relaxed">
               Open-source AI SOC console. Sign in with your tenant&rsquo;s
@@ -531,7 +534,7 @@ async function landingRoute(requested: string): Promise<string> {
 
       <div className="px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 text-center">
         <p className="text-[10px] text-zinc-700 uppercase tracking-widest">
-          AiSOC · AGPL-3.0-licensed · Open-source AI SOC
+          {brand} · AGPL-3.0-licensed · Open-source AI SOC
         </p>
       </div>
     </div>
