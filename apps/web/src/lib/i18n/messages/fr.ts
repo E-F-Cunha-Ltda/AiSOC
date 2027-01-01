@@ -159,6 +159,27 @@ export const fr: Translation<Messages> = {
       checkCases: 'Consultez les dossiers',
       beforeRetrying: 'avant de réessayer.',
       details: 'Détails',
+      correctionHint:
+        'Votre correction est inscrite dans la mémoire institutionnelle et reclasse les alertes passées similaires.',
+      reasonLabel: 'Motif (facultatif, visible dans la mémoire institutionnelle)',
+      reasonPlaceholder: 'p. ex. correspond à notre balayage hebdomadaire des vulnérabilités — bénin connu',
+      recordCorrection: 'Enregistrer la correction',
+      recording: 'Enregistrement…',
+      aiAgentQuestion: 'Agent IA ?',
+      verdictDesc: {
+        truePositive: 'Menace réelle — l’IA a vu juste ou a sous-estimé',
+        falsePositive: 'Pas une menace — l’IA a surévalué',
+        benign: 'Comportement attendu — supprimer la même signature à l’avenir',
+        escalate: 'Nécessite un suivi humain au-delà de ce que l’agent peut faire',
+      },
+    },
+
+    contextual: {
+      eyebrow: 'Demandez à {brand} à propos de cette alerte',
+      explain: 'Expliquer cette alerte',
+      falsePositive: 'S’agit-il d’un faux positif ?',
+      findSimilar: 'Trouver des similitudes',
+      tryNext: 'Essayez ensuite :',
     },
 
     verdict: {
@@ -167,6 +188,23 @@ export const fr: Translation<Messages> = {
       benign: 'Bénin',
       escalate: 'Escalader',
       unverified: 'Non vérifié',
+    },
+
+    agent: {
+      question: 'S’agit-il d’un agent IA ?',
+      loading: 'Évaluation des preuves…',
+      loadFailed: 'Le verdict n’a pas pu être chargé',
+      confidence: 'confiance {confidence}',
+      for: 'Pour',
+      against: 'Contre',
+      wouldChange: 'Ce qui changerait cela',
+      answer: {
+        aiAgent: 'Oui, un agent IA',
+        likelyAiAgent: 'Probablement un agent IA',
+        automated: 'Une machine, sans preuve de raisonnement',
+        inconclusive: 'Impossible à dire',
+        authorisedTest: 'Votre propre test autorisé',
+      },
     },
 
     triage: {
@@ -180,6 +218,8 @@ export const fr: Translation<Messages> = {
 
     explain: {
       dialogLabel: 'Expliquer l’alerte',
+      idle: 'Inactif',
+      streaming: 'Diffusion',
       structured: 'Structuré',
       stream: 'Flux',
       done: 'Terminé',
@@ -202,6 +242,11 @@ export const fr: Translation<Messages> = {
       nextSteps: 'Étapes suivantes',
       suggestedActions: 'Actions suggérées',
       runPlaybook: 'Exécuter le playbook',
+      llmGenerated: 'Résumé généré par LLM',
+      llmSource: '(source : {source})',
+      llmDeterministic: 'Le résumé est un modèle déterministe',
+      generatedAt: 'Généré le {date}',
+      verifyDisclaimer: 'Généré par {brand}. Vérifiez toujours avant d’agir.',
     },
 
     promote: {

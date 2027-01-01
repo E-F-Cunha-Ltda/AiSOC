@@ -149,6 +149,8 @@ describe('Sentinel alert screens follow the login locale', () => {
     expect(screen.getByText('Veredito e feedback')).toBeVisible();
     expect(screen.getByText('A IA acertou?')).toBeVisible();
     expect(screen.getByText('Benigno')).toBeVisible();
+    expect(screen.getByText(/Sua correção é gravada/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Registrar correção' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Iniciar investigação com IA' })).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: 'Explicar' }));
@@ -163,6 +165,7 @@ describe('Sentinel alert screens follow the login locale', () => {
     expect(screen.getByText('Evidências principais')).toBeVisible();
     expect(screen.getByText('Concluído')).toBeVisible();
     expect(screen.getByText('Estruturado')).toBeVisible();
+    expect(screen.getByText(/Resumo gerado por LLM/)).toBeVisible();
     expect(drawer).toBeVisible();
   });
 

@@ -151,6 +151,27 @@ export const pt: Translation<Messages> = {
       checkCases: 'Verifique os casos',
       beforeRetrying: 'antes de tentar novamente.',
       details: 'Detalhes',
+      correctionHint:
+        'Sua correção é gravada na memória institucional e reclassifica alertas anteriores semelhantes.',
+      reasonLabel: 'Motivo (opcional, exibido na memória institucional)',
+      reasonPlaceholder: 'ex.: corresponde à nossa varredura semanal de vulnerabilidades — benigno conhecido',
+      recordCorrection: 'Registrar correção',
+      recording: 'Registrando…',
+      aiAgentQuestion: 'Agente de IA?',
+      verdictDesc: {
+        truePositive: 'Ameaça real — a IA acertou ou subestimou',
+        falsePositive: 'Não é uma ameaça — a IA superestimou',
+        benign: 'Comportamento esperado — suprimir a mesma assinatura no futuro',
+        escalate: 'Precisa de acompanhamento humano além do que o agente pode fazer',
+      },
+    },
+
+    contextual: {
+      eyebrow: 'Pergunte ao {brand} sobre este alerta',
+      explain: 'Explique este alerta',
+      falsePositive: 'Isto é um falso positivo?',
+      findSimilar: 'Encontrar semelhantes',
+      tryNext: 'Tente a seguir:',
     },
 
     verdict: {
@@ -159,6 +180,23 @@ export const pt: Translation<Messages> = {
       benign: 'Benigno',
       escalate: 'Escalonar',
       unverified: 'Não verificado',
+    },
+
+    agent: {
+      question: 'Isto é um agente de IA?',
+      loading: 'Avaliando as evidências…',
+      loadFailed: 'Não foi possível carregar o veredito',
+      confidence: 'confiança {confidence}',
+      for: 'A favor',
+      against: 'Contra',
+      wouldChange: 'O que mudaria isto',
+      answer: {
+        aiAgent: 'Sim, um agente de IA',
+        likelyAiAgent: 'Provavelmente um agente de IA',
+        automated: 'Uma máquina, sem indício de raciocínio',
+        inconclusive: 'Não é possível determinar',
+        authorisedTest: 'Seu próprio teste autorizado',
+      },
     },
 
     triage: {
@@ -172,6 +210,8 @@ export const pt: Translation<Messages> = {
 
     explain: {
       dialogLabel: 'Explicar alerta',
+      idle: 'Ocioso',
+      streaming: 'Transmitindo',
       structured: 'Estruturado',
       stream: 'Stream',
       done: 'Concluído',
@@ -194,6 +234,11 @@ export const pt: Translation<Messages> = {
       nextSteps: 'Próximos passos',
       suggestedActions: 'Ações sugeridas',
       runPlaybook: 'Executar playbook',
+      llmGenerated: 'Resumo gerado por LLM',
+      llmSource: '(origem: {source})',
+      llmDeterministic: 'Resumo é um modelo determinístico',
+      generatedAt: 'Gerado em {date}',
+      verifyDisclaimer: 'Gerado por {brand}. Sempre verifique antes de agir.',
     },
 
     promote: {
