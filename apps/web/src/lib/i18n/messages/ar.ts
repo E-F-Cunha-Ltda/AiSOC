@@ -167,6 +167,27 @@ export const ar: Translation<Messages> = {
       checkCases: 'تحقق من الحالات',
       beforeRetrying: 'قبل المحاولة مجددًا.',
       details: 'التفاصيل',
+      correctionHint:
+        'تُسجَّل تصحيحاتك في الذاكرة المؤسسية وتُعيد تصنيف التنبيهات السابقة المشابهة.',
+      reasonLabel: 'السبب (اختياري، يظهر في الذاكرة المؤسسية)',
+      reasonPlaceholder: 'مثال: يطابق فحص الثغرات الأسبوعي — حميد معروف',
+      recordCorrection: 'تسجيل التصحيح',
+      recording: 'جارٍ التسجيل…',
+      aiAgentQuestion: 'وكيل ذكاء اصطناعي؟',
+      verdictDesc: {
+        truePositive: 'تهديد حقيقي — كان الذكاء الاصطناعي محقًا أو قلّل من شأنه',
+        falsePositive: 'ليس تهديدًا — بالغ الذكاء الاصطناعي في تقديره',
+        benign: 'سلوك متوقع — كبت التوقيع نفسه مستقبلًا',
+        escalate: 'يتطلب متابعة بشرية تتجاوز قدرة الوكيل',
+      },
+    },
+
+    contextual: {
+      eyebrow: 'اسأل {brand} عن هذا التنبيه',
+      explain: 'اشرح هذا التنبيه',
+      falsePositive: 'هل هذه إيجابية كاذبة؟',
+      findSimilar: 'اعثر على تنبيهات مشابهة',
+      tryNext: 'جرّب التالي:',
     },
 
     verdict: {
@@ -175,6 +196,23 @@ export const ar: Translation<Messages> = {
       benign: 'حميد',
       escalate: 'تصعيد',
       unverified: 'غير مُتحقَّق',
+    },
+
+    agent: {
+      question: 'هل هذا وكيل ذكاء اصطناعي؟',
+      loading: 'جارٍ تقييم الأدلة…',
+      loadFailed: 'تعذّر تحميل الحكم',
+      confidence: 'الثقة {confidence}',
+      for: 'مؤيد',
+      against: 'معارض',
+      wouldChange: 'ما الذي سيغيّر ذلك',
+      answer: {
+        aiAgent: 'نعم، وكيل ذكاء اصطناعي',
+        likelyAiAgent: 'على الأرجح وكيل ذكاء اصطناعي',
+        automated: 'آلة، دون دليل على الاستدلال',
+        inconclusive: 'لا يمكن الجزم',
+        authorisedTest: 'اختبارك المصرّح به',
+      },
     },
 
     triage: {
@@ -188,6 +226,8 @@ export const ar: Translation<Messages> = {
 
     explain: {
       dialogLabel: 'شرح التنبيه',
+      idle: 'خامل',
+      streaming: 'جارٍ البث',
       structured: 'مُهيكل',
       stream: 'بث',
       done: 'تم',
@@ -210,6 +250,11 @@ export const ar: Translation<Messages> = {
       nextSteps: 'الخطوات التالية',
       suggestedActions: 'الإجراءات المقترحة',
       runPlaybook: 'تشغيل دليل الإجراءات',
+      llmGenerated: 'ملخص مُولَّد بواسطة LLM',
+      llmSource: '(المصدر: {source})',
+      llmDeterministic: 'الملخص قالب حتمي',
+      generatedAt: 'أُنشئ في {date}',
+      verifyDisclaimer: 'أُنشئ بواسطة {brand}. تحقّق دائمًا قبل اتخاذ أي إجراء.',
     },
 
     promote: {

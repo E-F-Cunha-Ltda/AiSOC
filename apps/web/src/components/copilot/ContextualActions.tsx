@@ -35,6 +35,7 @@ import type { ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { clsx } from 'clsx';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import {
   contextualApi,
   type ContextualActionDescriptor,
@@ -69,6 +70,20 @@ export interface ContextualActionsProps {
 
 // ─── Action catalogue (with SWR cache) ──────────────────────────────────────
 
+function localizedActionLabel(
+  page: ContextualPage,
+  key: string,
+  fallback: string,
+  t: ReturnType<typeof useLocale>['t'],
+): string {
+  if (page === 'alerts') {
+    if (key === 'explain') return t('alerts.contextual.explain');
+    if (key === 'false_positive') return t('alerts.contextual.falsePositive');
+    if (key === 'find_similar') return t('alerts.contextual.findSimilar');
+  }
+  return fallback;
+}
+
 async function fetchCatalogue(): Promise<ContextualActionsCatalogue> {
   return contextualApi.listActions();
 }
@@ -84,6 +99,7 @@ export function ContextualActions({
   className,
   eyebrow,
 }: ContextualActionsProps) {
+  const { t } = useLocale();
   const { data: catalogue } = useSWR<ContextualActionsCatalogue>(
     'contextual-catalogue',
     fetchCatalogue,
@@ -143,7 +159,7 @@ export function ContextualActions({
       abortRef.current = controller;
 
       setActiveAction(descriptor.key);
-      setActiveLabel(descriptor.label);
+      setActiveLabel(localizedActionLabel(page, descriptor.key, descriptor.label, t));
       setContent('');
       setHeaderFrame(null);
       setDoneFrame(null);
@@ -231,7 +247,7 @@ export function ContextualActions({
         setStreaming(false);
       }
     },
-    [page, entityId, entity, caseId, headerFrame],
+    [page, entityId, entity, caseId, headerFrame, t],
   );
 
   // Cleanup on unmount
@@ -275,7 +291,7 @@ export function ContextualActions({
               )}
             >
               <SparklesIcon className="h-3 w-3" />
-              <span>{descriptor.label}</span>
+              <span>{localizedActionLabel(page, descriptor.key, descriptor.label, t)}</span>
               {streaming && active ? (
                 <span className="ml-0.5 inline-flex h-2 w-2 animate-pulse rounded-full bg-violet-400" />
               ) : null}
@@ -286,6 +302,7 @@ export function ContextualActions({
 
       {activeAction ? (
         <ContextualPanel
+          page={page}
           title={headerFrame?.title ?? activeLabel}
           model={headerFrame?.model}
           fallback={Boolean(headerFrame?.fallback)}
@@ -307,6 +324,7 @@ export function ContextualActions({
 // ─── Inline panel ───────────────────────────────────────────────────────────
 
 interface ContextualPanelProps {
+  page: ContextualPage;
   title: string;
   model?: string;
   fallback: boolean;
@@ -319,6 +337,7 @@ interface ContextualPanelProps {
 }
 
 function ContextualPanel({
+  page,
   title,
   model,
   fallback,
@@ -329,6 +348,7 @@ function ContextualPanel({
   onClose,
   onChainAction,
 }: ContextualPanelProps) {
+  const { t } = useLocale();
   const [copied, setCopied] = useState(false);
 
   const handleCopy = useCallback(async () => {
@@ -431,7 +451,7 @@ function ContextualPanel({
           <div className="flex flex-wrap items-center gap-1.5">
             {suggestions.length > 0 ? (
               <span className="text-[11px] uppercase tracking-wider text-slate-500">
-                Try next:
+                {page === 'alerts' ? t('alerts.contextual.tryNext') : 'Try next:'}
               </span>
             ) : null}
             {suggestions.map((suggestion) => (
@@ -442,7 +462,12 @@ function ContextualPanel({
                 disabled={!suggestion.action}
                 className="rounded-full border border-slate-700/70 bg-slate-900/60 px-2.5 py-0.5 text-[11px] text-slate-200 hover:border-violet-500/40 hover:bg-violet-500/10 hover:text-violet-100 disabled:opacity-50"
               >
-                {suggestion.label}
+                {localizedActionLabel(
+                  page,
+                  suggestion.action ?? '',
+                  suggestion.label,
+                  t,
+                )}
               </button>
             ))}
           </div>

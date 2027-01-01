@@ -28,6 +28,7 @@ import { demoFallback } from '@/lib/demoFallback';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { AgentVerdict } from '@/components/agentic/AgentVerdict';
 import { useLocale } from '@/components/i18n/LocaleProvider';
+import { formatDate } from '@/lib/i18n';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -603,6 +604,22 @@ function verdictLabel(
   }
 }
 
+function verdictDescription(
+  value: AnalystVerdict,
+  t: ReturnType<typeof useLocale>['t'],
+): string {
+  switch (value) {
+    case 'true_positive':
+      return t('alerts.detail.verdictDesc.truePositive');
+    case 'false_positive':
+      return t('alerts.detail.verdictDesc.falsePositive');
+    case 'benign':
+      return t('alerts.detail.verdictDesc.benign');
+    case 'escalate':
+      return t('alerts.detail.verdictDesc.escalate');
+  }
+}
+
 function AnalystOverridePanel({
   alert,
   onMutate,
@@ -702,8 +719,7 @@ function AnalystOverridePanel({
             {t('alerts.detail.wasAiRight')}
           </p>
           <p className="text-[11px] text-gray-500 mt-0.5">
-            Your correction is written to institutional memory and re-grades
-            similar past alerts.
+            {t('alerts.detail.correctionHint')}
           </p>
         </div>
         {currentDisposition && (
@@ -737,7 +753,7 @@ function AnalystOverridePanel({
                   active ? 'opacity-90' : 'text-gray-500',
                 )}
               >
-                {opt.description}
+                {verdictDescription(opt.value, t)}
               </div>
             </button>
           );
@@ -746,12 +762,12 @@ function AnalystOverridePanel({
 
       <div>
         <label className="text-[11px] text-gray-500 block mb-1">
-          Reason (optional, surfaced in institutional memory)
+          {t('alerts.detail.reasonLabel')}
         </label>
         <textarea
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="e.g. matches our weekly vuln-scanner sweep — known benign"
+          placeholder={t('alerts.detail.reasonPlaceholder')}
           rows={2}
           className="w-full bg-gray-900/60 border border-gray-800 rounded-md px-2.5 py-1.5 text-xs text-gray-200 placeholder-gray-600 focus:outline-none focus:border-blue-500 resize-none"
         />
@@ -768,7 +784,9 @@ function AnalystOverridePanel({
             : 'bg-blue-600 hover:bg-blue-500 text-white',
         )}
       >
-        {submitting ? 'Recording…' : 'Record correction'}
+        {submitting
+          ? t('alerts.detail.recording')
+          : t('alerts.detail.recordCorrection')}
       </button>
 
       {memoryKey && (
@@ -916,7 +934,7 @@ export function AlertDetailView({ alertId }: { alertId: string }) {
 }
 
 function AlertDetailContent({ alertId }: { alertId: string }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const [activeTab, setActiveTab] = useState<'overview' | 'timeline' | 'raw'>('overview');
   // Side drawer for the "Explain this alert" structured walkthrough
   // (`POST /api/v1/explain`). Kept local to the detail view because it
@@ -1131,7 +1149,9 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
             )}
           </div>
           <h1 className="text-lg font-semibold text-gray-100">{alert.title}</h1>
-          <p className="text-sm text-gray-500 mt-1" suppressHydrationWarning>{alert.source} · {format(new Date(alert.createdAt), 'MMM d, yyyy HH:mm:ss')}</p>
+          <p className="text-sm text-gray-500 mt-1" suppressHydrationWarning>
+            {alert.source} · {formatDate(locale, new Date(alert.createdAt), { dateStyle: 'medium', timeStyle: 'medium' })}
+          </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <div>
@@ -1251,7 +1271,7 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
                 iocs: alert.iocs,
                 created_at: alert.createdAt,
               }}
-              eyebrow={`Ask ${t('brand.name')} about this alert`}
+              eyebrow={t('alerts.contextual.eyebrow', { brand: t('brand.name') })}
             />
 
             <Section title={t('alerts.detail.description')}>
@@ -1287,24 +1307,50 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
                 {alert.eventTime && (
                   <Field
                     label={t('alerts.detail.eventTime')}
-                    value={<span suppressHydrationWarning>{format(new Date(alert.eventTime), 'MMM d, yyyy HH:mm:ss')}</span>}
+                    value={
+                      <span suppressHydrationWarning>
+                        {formatDate(locale, new Date(alert.eventTime), { dateStyle: 'medium', timeStyle: 'medium' })}
+                      </span>
+                    }
                   />
                 )}
                 {alert.firstSeen && (
                   <Field
                     label={t('alerts.firstSeen')}
-                    value={<span suppressHydrationWarning>{format(new Date(alert.firstSeen), 'MMM d, yyyy HH:mm:ss')}</span>}
+                    value={
+                      <span suppressHydrationWarning>
+                        {formatDate(locale, new Date(alert.firstSeen), { dateStyle: 'medium', timeStyle: 'medium' })}
+                      </span>
+                    }
                   />
                 )}
                 {alert.lastSeen && (
                   <Field
                     label={t('alerts.lastSeen')}
-                    value={<span suppressHydrationWarning>{format(new Date(alert.lastSeen), 'MMM d, yyyy HH:mm:ss')}</span>}
+                    value={
+                      <span suppressHydrationWarning>
+                        {formatDate(locale, new Date(alert.lastSeen), { dateStyle: 'medium', timeStyle: 'medium' })}
+                      </span>
+                    }
                   />
                 )}
-                <Field label={t('alerts.detail.created')} value={<span suppressHydrationWarning>{format(new Date(alert.createdAt), 'MMM d, yyyy HH:mm:ss')}</span>} />
+                <Field
+                  label={t('alerts.detail.created')}
+                  value={
+                    <span suppressHydrationWarning>
+                      {formatDate(locale, new Date(alert.createdAt), { dateStyle: 'medium', timeStyle: 'medium' })}
+                    </span>
+                  }
+                />
                 {alert.resolvedAt && (
-                  <Field label={t('alerts.detail.resolved')} value={<span suppressHydrationWarning>{format(new Date(alert.resolvedAt), 'MMM d, yyyy HH:mm:ss')}</span>} />
+                  <Field
+                    label={t('alerts.detail.resolved')}
+                    value={
+                      <span suppressHydrationWarning>
+                        {formatDate(locale, new Date(alert.resolvedAt), { dateStyle: 'medium', timeStyle: 'medium' })}
+                      </span>
+                    }
+                  />
                 )}
                 {alert.tags && alert.tags.length > 0 && (
                   <Field label={t('alerts.detail.tags')} value={
@@ -1395,7 +1441,7 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
               <AnalystOverridePanel alert={alert} onMutate={mutate} />
             </Section>
 
-            <Section title="AI agent?">
+            <Section title={t('alerts.detail.aiAgentQuestion')}>
               <AgentVerdict alertId={alert.id} />
             </Section>
           </div>
@@ -1417,7 +1463,9 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
                 <div className="pb-4">
                   <div className="text-sm font-medium text-gray-200">{event.title}</div>
                   <div className="text-xs text-gray-500 mt-0.5">{event.desc}</div>
-                  <div className="text-xs text-gray-600 mt-1" suppressHydrationWarning>{format(new Date(event.time), 'MMM d, yyyy HH:mm:ss')}</div>
+                  <div className="text-xs text-gray-600 mt-1" suppressHydrationWarning>
+                    {formatDate(locale, new Date(event.time), { dateStyle: 'medium', timeStyle: 'medium' })}
+                  </div>
                 </div>
               </div>
             ))}
