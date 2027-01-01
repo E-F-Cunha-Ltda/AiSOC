@@ -51,6 +51,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from '@/components/i18n/LocaleProvider';
+import { translate } from '@/lib/i18n';
 import {
   agentsApi,
   alertsApi,
@@ -149,7 +150,7 @@ export function ExplainDrawer({
   alert,
   onRunPlaybook,
 }: ExplainDrawerProps) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const [state, setState] = useState<DrawerState>(INITIAL);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -257,8 +258,7 @@ export function ExplainDrawer({
           ...s,
           status: 'error',
           source: 'structured',
-          error:
-            'Rate limit reached for AI explanations. Please try again in a moment.',
+          error: translate(locale, 'alerts.explain.rateLimited'),
         }));
         return;
       }
@@ -286,10 +286,10 @@ export function ExplainDrawer({
         error:
           err instanceof Error
             ? err.message
-            : 'Failed to load explanation.',
+            : translate(locale, 'alerts.explain.failed'),
       }));
     }
-  }, [alert.id, runStream]);
+  }, [alert.id, locale, runStream]);
 
   // Open / close lifecycle. Re-fetches on every open so the drawer is
   // always fresh — alert state (severity, disposition, etc.) changes
@@ -322,7 +322,7 @@ export function ExplainDrawer({
       {/* Click-to-close overlay. */}
       <button
         type="button"
-        aria-label="Close"
+        aria-label={t('common.close')}
         onClick={onClose}
         className="flex-1 bg-black/60 backdrop-blur-sm cursor-default"
       />
@@ -331,7 +331,7 @@ export function ExplainDrawer({
       <aside
         role="dialog"
         aria-modal="true"
-        aria-label="Explain alert"
+        aria-label={t('alerts.explain.dialogLabel')}
         className="w-full max-w-2xl h-full bg-gray-950 border-l border-gray-800 shadow-2xl flex flex-col"
       >
         <DrawerHeader
@@ -344,7 +344,7 @@ export function ExplainDrawer({
 
         <div className="flex-1 overflow-y-auto px-6 py-4 space-y-6">
           {state.status === 'error' && (
-            <ErrorBanner message={state.error || 'Unknown error'} />
+            <ErrorBanner message={state.error || t('alerts.explain.error')} />
           )}
 
           <SummarySection text={state.summary} status={state.status} />
@@ -514,12 +514,13 @@ function DrawerHeader({
   onClose: () => void;
   onRetry?: () => void;
 }) {
+  const { t } = useLocale();
   return (
     <div className="flex items-start justify-between border-b border-gray-800 px-6 py-4 bg-gradient-to-r from-blue-500/10 to-purple-500/10">
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-1">
           <span className="text-xs font-semibold uppercase tracking-wider text-blue-400">
-            Explain
+            {t('alerts.detail.explain')}
           </span>
           <StatusBadge status={status} />
           {source && <SourceBadge source={source} />}
@@ -539,13 +540,13 @@ function DrawerHeader({
             onClick={onRetry}
             className="text-xs px-3 py-1.5 rounded-md bg-gray-800 text-gray-200 hover:bg-gray-700 transition"
           >
-            Retry
+            {t('common.retry')}
           </button>
         )}
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
+          aria-label={t('common.close')}
           className="text-gray-400 hover:text-gray-100 transition p-1"
         >
           <svg
@@ -569,10 +570,11 @@ function DrawerHeader({
 }
 
 function StatusBadge({ status }: { status: DrawerState['status'] }) {
+  const { t } = useLocale();
   const map: Record<DrawerState['status'], { label: string; cls: string }> = {
     idle: { label: 'Idle', cls: 'bg-gray-500/10 text-gray-400 ring-gray-500/20' },
     loading: {
-      label: 'Loading…',
+      label: t('alerts.explain.loading'),
       cls: 'bg-blue-500/10 text-blue-300 ring-blue-500/20',
     },
     streaming: {
@@ -580,10 +582,13 @@ function StatusBadge({ status }: { status: DrawerState['status'] }) {
       cls: 'bg-blue-500/10 text-blue-300 ring-blue-500/20',
     },
     done: {
-      label: 'Done',
+      label: t('alerts.explain.done'),
       cls: 'bg-emerald-500/10 text-emerald-400 ring-emerald-500/20',
     },
-    error: { label: 'Error', cls: 'bg-red-500/10 text-red-400 ring-red-500/20' },
+    error: {
+      label: t('alerts.explain.error'),
+      cls: 'bg-red-500/10 text-red-400 ring-red-500/20',
+    },
   };
   const { label, cls } = map[status];
   return (
@@ -605,13 +610,14 @@ function StatusBadge({ status }: { status: DrawerState['status'] }) {
  * Hidden in idle state so the chrome stays clean before the first call.
  */
 function SourceBadge({ source }: { source: 'structured' | 'stream' }) {
+  const { t } = useLocale();
   if (source === 'structured') {
     return (
       <span
         className="text-[10px] font-mono px-2 py-0.5 rounded ring-1 ring-inset bg-purple-500/10 text-purple-300 ring-purple-500/20"
         title="Structured one-shot endpoint (richer context, no token streaming)"
       >
-        Structured
+        {t('alerts.explain.structured')}
       </span>
     );
   }
@@ -620,7 +626,7 @@ function SourceBadge({ source }: { source: 'structured' | 'stream' }) {
       className="text-[10px] font-mono px-2 py-0.5 rounded ring-1 ring-inset bg-amber-500/10 text-amber-300 ring-amber-500/20"
       title="NDJSON streaming fallback (structured endpoint unavailable)"
     >
-      Stream
+      {t('alerts.explain.stream')}
     </span>
   );
 }
@@ -648,12 +654,13 @@ function SummarySection({
   text: string;
   status: DrawerState['status'];
 }) {
+  const { t } = useLocale();
   const showCursor = status === 'loading' || status === 'streaming';
   return (
     <section>
-      <SectionHeading>What happened</SectionHeading>
+      <SectionHeading>{t('alerts.explain.whatHappened')}</SectionHeading>
       <p className="text-sm text-gray-200 leading-relaxed whitespace-pre-wrap">
-        {text || (status === 'loading' ? 'Generating explanation…' : '—')}
+        {text || (status === 'loading' ? t('alerts.explain.generating') : '—')}
         {showCursor && text && (
           <span className="inline-block w-1.5 h-4 ml-0.5 bg-blue-400 animate-pulse align-middle" />
         )}
@@ -727,9 +734,10 @@ function MitreSection({ cards }: { cards: ExplainMitreFrame[] }) {
 }
 
 function EvidenceSection({ items }: { items: ExplainEvidenceFrame[] }) {
+  const { t } = useLocale();
   return (
     <section>
-      <SectionHeading>Key evidence</SectionHeading>
+      <SectionHeading>{t('alerts.explain.keyEvidence')}</SectionHeading>
       <ul className="space-y-1.5">
         {items.map((e, i) => (
           <li
@@ -761,9 +769,10 @@ function NextStepsSection({
   steps: ExplainNextStepFrame[];
   onRunPlaybook?: (playbookId: string) => void;
 }) {
+  const { t } = useLocale();
   return (
     <section>
-      <SectionHeading>Next steps</SectionHeading>
+      <SectionHeading>{t('alerts.explain.nextSteps')}</SectionHeading>
       <div className="space-y-2">
         {steps.map((s, i) => (
           <div
@@ -778,7 +787,7 @@ function NextStepsSection({
                   onClick={() => onRunPlaybook(s.playbook_id!)}
                   className="text-xs px-2.5 py-1 rounded bg-blue-500/15 text-blue-300 hover:bg-blue-500/25 ring-1 ring-inset ring-blue-500/30 transition"
                 >
-                  Run playbook
+                  {t('alerts.explain.runPlaybook')}
                 </button>
               )}
             </div>
@@ -809,6 +818,7 @@ function NextStepsSection({
  * rather than a missing section, so the absence is explicit.
  */
 function RuleLineageSection({ lineage }: { lineage: RuleLineage }) {
+  const { t } = useLocale();
   const confColor = {
     high: 'text-emerald-400 ring-emerald-500/20 bg-emerald-500/10',
     medium: 'text-amber-400 ring-amber-500/20 bg-amber-500/10',
@@ -818,10 +828,9 @@ function RuleLineageSection({ lineage }: { lineage: RuleLineage }) {
   if (lineage.match_method === 'none' || !lineage.rule_id) {
     return (
       <section>
-        <SectionHeading>Detection rule</SectionHeading>
+        <SectionHeading>{t('alerts.explain.detectionRule')}</SectionHeading>
         <div className="rounded-md border border-gray-800 bg-gray-900/40 p-3 text-xs text-gray-500">
-          No matching rule could be identified for this alert. The signal
-          may have come from an ad-hoc query or a deprecated rule.
+          {t('alerts.explain.noRule')}
         </div>
       </section>
     );
@@ -829,12 +838,12 @@ function RuleLineageSection({ lineage }: { lineage: RuleLineage }) {
 
   return (
     <section>
-      <SectionHeading>Detection rule</SectionHeading>
+      <SectionHeading>{t('alerts.explain.detectionRule')}</SectionHeading>
       <div className="rounded-md border border-gray-800 bg-gray-900/60 p-3 space-y-2">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <h4 className="text-sm font-medium text-gray-100 truncate">
-              {lineage.rule_name || 'Unnamed rule'}
+              {lineage.rule_name || t('alerts.explain.unnamedRule')}
             </h4>
             <div className="text-[10px] font-mono text-gray-500 mt-0.5 truncate">
               {lineage.rule_id}
@@ -847,7 +856,7 @@ function RuleLineageSection({ lineage }: { lineage: RuleLineage }) {
             )}
             title={`Match method: ${lineage.match_method}`}
           >
-            {lineage.confidence} confidence
+            {t('alerts.explain.confidence', { level: lineage.confidence })}
           </span>
         </div>
         {lineage.rule_description && (
@@ -890,6 +899,7 @@ function RuleLineageSection({ lineage }: { lineage: RuleLineage }) {
  * "0% FP rate!" misread.
  */
 function FpRateSection({ fpr }: { fpr: HistoricalFpRate }) {
+  const { t } = useLocale();
   const pct = (fpr.fp_rate * 100).toFixed(1);
   // Color the rate so high-FP rules pop. Thresholds chosen to match the
   // alert-reduction benchmark page (≥30% = red, ≥10% = amber).
@@ -903,24 +913,30 @@ function FpRateSection({ fpr }: { fpr: HistoricalFpRate }) {
   const lowSample = fpr.sample_size < 5;
   return (
     <section>
-      <SectionHeading>Historical false-positive rate</SectionHeading>
+      <SectionHeading>{t('alerts.explain.historicalFpr')}</SectionHeading>
       <div className="rounded-md border border-gray-800 bg-gray-900/60 p-3 space-y-1.5">
         <div className="flex items-baseline gap-3">
           <span className={clsx('text-2xl font-semibold tabular-nums', rateColor)}>
             {pct}%
           </span>
           <span className="text-xs text-gray-400">
-            {fpr.false_positives} of {fpr.sample_size} resolved as FP
+            {t('alerts.explain.fpSummary', {
+              falsePositives: fpr.false_positives,
+              samples: fpr.sample_size,
+            })}
           </span>
           {lowSample && (
             <span className="text-[10px] text-amber-300 ml-auto">
-              low-sample
+              {t('alerts.explain.lowSample')}
             </span>
           )}
         </div>
         <div className="text-[11px] text-gray-500">{fpr.notes}</div>
         <div className="text-[10px] font-mono text-gray-600">
-          scope={fpr.scope} · last {fpr.lookback_days}d
+          {t('alerts.explain.scopeLast', {
+            scope: fpr.scope,
+            days: fpr.lookback_days,
+          })}
         </div>
       </div>
     </section>
@@ -939,6 +955,7 @@ function SuggestedActionsSection({
   actions: SuggestedAction[];
   onRunPlaybook?: (playbookId: string) => void;
 }) {
+  const { t } = useLocale();
   const priorityOrder = { immediate: 0, soon: 1, fyi: 2 } as const;
   const sorted = [...actions].sort(
     (a, b) => priorityOrder[a.priority] - priorityOrder[b.priority],
@@ -950,7 +967,7 @@ function SuggestedActionsSection({
   };
   return (
     <section>
-      <SectionHeading>Suggested actions</SectionHeading>
+      <SectionHeading>{t('alerts.explain.suggestedActions')}</SectionHeading>
       <div className="space-y-2">
         {sorted.map((a, i) => (
           <div
@@ -977,7 +994,7 @@ function SuggestedActionsSection({
                   onClick={() => onRunPlaybook(a.playbook_id!)}
                   className="shrink-0 text-xs px-2.5 py-1 rounded bg-blue-500/15 text-blue-300 hover:bg-blue-500/25 ring-1 ring-inset ring-blue-500/30 transition"
                 >
-                  Run playbook
+                  {t('alerts.explain.runPlaybook')}
                 </button>
               )}
             </div>
