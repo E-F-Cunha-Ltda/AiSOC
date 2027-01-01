@@ -47,6 +47,14 @@ const STATUS_CONFIG = {
   false_positive: { label: 'False Positive', badge: 'bg-gray-500/10 text-gray-400 ring-gray-500/20' },
 } as const;
 
+const STATUS_I18N_KEY = {
+  new: 'new',
+  triaged: 'triaged',
+  investigating: 'investigating',
+  resolved: 'resolved',
+  false_positive: 'falsePositive',
+} as const;
+
 const CONFIDENCE_CONFIG: Record<ConfidenceLabel, { label: string; badge: string; dot: string; description: string }> = {
   high: {
     label: 'High Confidence',
@@ -177,6 +185,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 function IOCBadge({ type, value, malicious }: { type: string; value: string; malicious?: boolean }) {
+  const { t } = useLocale();
   return (
     <div className={clsx(
       'flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-mono',
@@ -191,7 +200,11 @@ function IOCBadge({ type, value, malicious }: { type: string; value: string; mal
         {type}
       </span>
       <span className="truncate max-w-xs">{value}</span>
-      {malicious && <span className="ml-auto text-red-400 shrink-0 text-[10px] font-semibold uppercase tracking-wide">malicious</span>}
+      {malicious && (
+        <span className="ml-auto text-red-400 shrink-0 text-[10px] font-semibold uppercase tracking-wide">
+          {t('alerts.detail.malicious')}
+        </span>
+      )}
     </div>
   );
 }
@@ -468,21 +481,25 @@ function useAlertInvestigation(alertId: string) {
 function AIInvestigation({
   alert, launch, startInvestigation,
 }: { alert: Alert } & ReturnType<typeof useAlertInvestigation>) {
+  const { t } = useLocale();
   if (launch?.phase === 'created') {
     return (
       <div role={launch.confirmed ? 'status' : 'alert'} className="py-6 text-sm text-gray-300">
         <p>{launch.confirmed
-          ? 'Investigation requested.'
-          : 'Case created. Could not confirm whether the investigation started. Check the ledger before starting another run.'}</p>
-        <Link className="text-blue-400 underline" href={launch.href}>Open {launch.label} ledger</Link>
+          ? t('alerts.detail.investigationRequested')
+          : t('alerts.detail.investigationUnconfirmed')}</p>
+        <Link className="text-blue-400 underline" href={launch.href}>
+          {t('alerts.detail.openCaseLedger', { case: launch.label })}
+        </Link>
       </div>
     );
   }
   if (launch?.phase === 'unknown') {
     return (
       <div role="alert" className="py-6 text-sm text-gray-300">
-        Could not confirm whether a case was created.{' '}
-        <Link className="text-blue-400 underline" href="/cases">Check cases</Link> before trying again.
+        {t('alerts.detail.caseUnconfirmed')}{' '}
+        <Link className="text-blue-400 underline" href="/cases">{t('alerts.detail.checkCases')}</Link>{' '}
+        {t('alerts.detail.beforeRetrying')}
       </div>
     );
   }
@@ -490,11 +507,9 @@ function AIInvestigation({
   const isRunning = launch?.phase === 'pending';
   return (
     <div className="py-6">
-      <p className="text-sm text-gray-400 mb-1">Agent investigation</p>
+      <p className="text-sm text-gray-400 mb-1">{t('alerts.detail.agentInvestigation')}</p>
       <p className="text-xs text-gray-600 mb-4">
-        Promotes this alert to a case and runs the agent against it. Every prompt, tool call and
-        piece of cited evidence is written to that case&apos;s ledger, where the run can be replayed
-        step by step. You&apos;ll be taken to the case when it starts.
+        {t('alerts.detail.agentInvestigationHint')}
       </p>
 
       {launch?.phase === 'rejected' && (
@@ -511,10 +526,10 @@ function AIInvestigation({
         {isRunning ? (
           <span className="flex items-center gap-2">
             <span className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-            Starting investigation...
+            {t('alerts.detail.startingInvestigation')}
           </span>
         ) : (
-          'Start AI investigation'
+          t('alerts.detail.startInvestigation')
         )}
       </button>
     </div>
@@ -568,12 +583,25 @@ const VERDICT_OPTIONS: Array<{
   },
 ];
 
-const VERDICT_LABEL: Record<AnalystVerdict, string> = {
-  true_positive: 'True Positive',
-  false_positive: 'False Positive',
-  benign: 'Benign',
-  escalate: 'Escalate',
-};
+function verdictLabel(
+  value: string | null | undefined,
+  t: ReturnType<typeof useLocale>['t'],
+): string {
+  switch (value) {
+    case 'true_positive':
+      return t('alerts.verdict.truePositive');
+    case 'false_positive':
+      return t('alerts.verdict.falsePositive');
+    case 'benign':
+      return t('alerts.verdict.benign');
+    case 'escalate':
+      return t('alerts.verdict.escalate');
+    case 'unverified':
+      return t('alerts.verdict.unverified');
+    default:
+      return value ?? '';
+  }
+}
 
 function AnalystOverridePanel({
   alert,
@@ -582,6 +610,7 @@ function AnalystOverridePanel({
   alert: Alert;
   onMutate: () => void;
 }) {
+  const { t } = useLocale();
   const currentDisposition = alert.disposition ?? null;
   const [verdict, setVerdict] = useState<AnalystVerdict | null>(null);
   const [reason, setReason] = useState('');
@@ -670,7 +699,7 @@ function AnalystOverridePanel({
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-gray-300">
-            Was the AI right?
+            {t('alerts.detail.wasAiRight')}
           </p>
           <p className="text-[11px] text-gray-500 mt-0.5">
             Your correction is written to institutional memory and re-grades
@@ -679,11 +708,9 @@ function AnalystOverridePanel({
         </div>
         {currentDisposition && (
           <span className="text-[10px] uppercase tracking-wider text-gray-500 shrink-0">
-            current ·{' '}
-            <span className="text-gray-300">
-              {VERDICT_LABEL[currentDisposition as AnalystVerdict] ??
-                currentDisposition}
-            </span>
+            {t('alerts.detail.current', {
+              verdict: verdictLabel(currentDisposition, t),
+            })}
           </span>
         )}
       </div>
@@ -703,7 +730,7 @@ function AnalystOverridePanel({
                   : 'bg-gray-900/40 text-gray-300 ring-gray-800 hover:bg-gray-900/80 hover:ring-gray-700',
               )}
             >
-              <div className="text-xs font-medium">{opt.label}</div>
+              <div className="text-xs font-medium">{verdictLabel(opt.value, t)}</div>
               <div
                 className={clsx(
                   'text-[10px] mt-0.5 leading-snug',
@@ -759,7 +786,7 @@ function AnalystOverridePanel({
                 {candidates.length === 1 ? '' : 's'} match this signature
               </p>
               <p className="text-[10px] text-gray-500 mt-0.5">
-                Apply &ldquo;{verdict ? VERDICT_LABEL[verdict] : ''}&rdquo; to
+                Apply &ldquo;{verdict ? verdictLabel(verdict, t) : ''}&rdquo; to
                 everything still selected.
               </p>
             </div>
@@ -816,9 +843,7 @@ function AnalystOverridePanel({
                           <span className="text-[10px] text-gray-500">
                             was{' '}
                             <span className="text-gray-300">
-                              {VERDICT_LABEL[
-                                c.current_disposition as AnalystVerdict
-                              ] ?? c.current_disposition}
+                              {verdictLabel(c.current_disposition, t)}
                             </span>
                           </span>
                         </>
@@ -1060,7 +1085,7 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
   if (isLoading || !alert) {
     return (
       <div className="flex items-center justify-center h-64 text-gray-500 animate-pulse">
-        Loading alert...
+        {t('alerts.detail.loadingAlert')}
       </div>
     );
   }
@@ -1086,10 +1111,10 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
           <div className="flex items-center gap-3 mb-1 flex-wrap">
             <span className={clsx('inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded ring-1 ring-inset', sevCfg.badge)}>
               <span className={clsx('w-2 h-2 rounded-full', sevCfg.dot)} />
-              {sevCfg.label}
+              {t(`severity.${alert.severity}`)}
             </span>
             <span className={clsx('inline-flex px-2.5 py-1 text-xs font-medium rounded ring-1 ring-inset', stsCfg.badge)}>
-              {stsCfg.label}
+              {t(`alerts.detail.status.${STATUS_I18N_KEY[alert.status as keyof typeof STATUS_I18N_KEY] ?? 'new'}`)}
             </span>
             {alert.confidenceLabel && (
               <ConfidenceChip
@@ -1100,7 +1125,9 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
             {/* Omitted rather than shown as 0 when nothing scored the alert —
                 the same honesty the rail's chip already applied. */}
             {typeof alert.riskScore === 'number' && (
-              <span className="text-xs text-gray-500">Risk Score: <span className="text-white font-bold">{alert.riskScore}</span></span>
+              <span className="text-xs text-gray-500">
+                {t('alerts.detail.riskScore')} <span className="text-white font-bold">{alert.riskScore}</span>
+              </span>
             )}
           </div>
           <h1 className="text-lg font-semibold text-gray-100">{alert.title}</h1>
@@ -1109,15 +1136,17 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
         <div className="flex items-center gap-2 shrink-0">
           <div>
             <select
-              aria-label="Alert status"
+              aria-label={t('alerts.detail.statusLabel')}
               value={alert.status}
               disabled={statusPhase !== null || awaitingPrevious !== undefined}
               onChange={(event) => void save(event.target.value as Alert['status'], failure !== null)}
               className="bg-gray-800 border border-gray-700 text-sm text-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:border-blue-500 disabled:opacity-50"
             >
-              {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
-                <option key={key} value={key}>{cfg.label}</option>
-              ))}
+                {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
+                <option key={key} value={key}>
+                  {t(`alerts.detail.status.${STATUS_I18N_KEY[key as keyof typeof STATUS_I18N_KEY] ?? 'new'}`)}
+                </option>
+                ))}
             </select>
             {(statusPhase || awaitingPrevious) && (
               <p role="status" className="mt-1 text-xs text-gray-400">
@@ -1165,14 +1194,14 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
               <path d="M12 2a7 7 0 0 0-4 12.74V17a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-2.26A7 7 0 0 0 12 2z" />
               <line x1="9" y1="22" x2="15" y2="22" />
             </svg>
-            Explain
+            {t('alerts.detail.explain')}
           </button>
           <button
             type="button"
             onClick={() => setCreateCaseOpen(true)}
             className="bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium px-4 py-1.5 rounded-lg transition-colors"
           >
-            Create Case
+            {t('alerts.detail.createCase')}
           </button>
         </div>
       </div>
@@ -1190,7 +1219,7 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
                 : 'text-gray-500 border-transparent hover:text-gray-300'
             )}
           >
-            {tab}
+            {t(`alerts.detail.tabs.${tab}`)}
           </button>
         ))}
       </div>
@@ -1225,11 +1254,11 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
               eyebrow={`Ask ${t('brand.name')} about this alert`}
             />
 
-            <Section title="Description">
+            <Section title={t('alerts.detail.description')}>
               <p className="text-sm text-gray-300 leading-relaxed">{alert.description}</p>
             </Section>
 
-            <Section title="Automated triage">
+            <Section title={t('alerts.detail.automatedTriage')}>
               <AutomatedTriageBody alert={alert} />
             </Section>
 
@@ -1242,40 +1271,43 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
               />
             )}
 
-            <Section title="Details">
+            <Section title={t('alerts.detail.details')}>
               <div className="space-y-3">
-                <Field label="Source" value={alert.source} />
-                <Field label="Source Ref" value={alert.sourceRef || '—'} />
-                {alert.category && <Field label="Category" value={alert.category} />}
+                <Field label={t('alerts.detail.source')} value={alert.source} />
+                <Field label={t('alerts.detail.sourceRef')} value={alert.sourceRef || '—'} />
+                {alert.category && <Field label={t('alerts.detail.category')} value={alert.category} />}
                 {typeof alert.priority === 'number' && (
-                  <Field label="Priority" value={<span className="font-mono">{alert.priority}</span>} />
+                  <Field label={t('alerts.detail.priority')} value={<span className="font-mono">{alert.priority}</span>} />
                 )}
-                <Field label="Tenant" value={alert.tenantId} />
-                <Field label="Assignee" value={alert.assignee || <span className="text-gray-500">Unassigned</span>} />
+                <Field label={t('alerts.detail.tenant')} value={alert.tenantId} />
+                <Field
+                  label={t('alerts.assignee')}
+                  value={alert.assignee || <span className="text-gray-500">{t('alerts.detail.unassigned')}</span>}
+                />
                 {alert.eventTime && (
                   <Field
-                    label="Event time"
+                    label={t('alerts.detail.eventTime')}
                     value={<span suppressHydrationWarning>{format(new Date(alert.eventTime), 'MMM d, yyyy HH:mm:ss')}</span>}
                   />
                 )}
                 {alert.firstSeen && (
                   <Field
-                    label="First seen"
+                    label={t('alerts.firstSeen')}
                     value={<span suppressHydrationWarning>{format(new Date(alert.firstSeen), 'MMM d, yyyy HH:mm:ss')}</span>}
                   />
                 )}
                 {alert.lastSeen && (
                   <Field
-                    label="Last seen"
+                    label={t('alerts.lastSeen')}
                     value={<span suppressHydrationWarning>{format(new Date(alert.lastSeen), 'MMM d, yyyy HH:mm:ss')}</span>}
                   />
                 )}
-                <Field label="Created" value={<span suppressHydrationWarning>{format(new Date(alert.createdAt), 'MMM d, yyyy HH:mm:ss')}</span>} />
+                <Field label={t('alerts.detail.created')} value={<span suppressHydrationWarning>{format(new Date(alert.createdAt), 'MMM d, yyyy HH:mm:ss')}</span>} />
                 {alert.resolvedAt && (
-                  <Field label="Resolved" value={<span suppressHydrationWarning>{format(new Date(alert.resolvedAt), 'MMM d, yyyy HH:mm:ss')}</span>} />
+                  <Field label={t('alerts.detail.resolved')} value={<span suppressHydrationWarning>{format(new Date(alert.resolvedAt), 'MMM d, yyyy HH:mm:ss')}</span>} />
                 )}
                 {alert.tags && alert.tags.length > 0 && (
-                  <Field label="Tags" value={
+                  <Field label={t('alerts.detail.tags')} value={
                     <div className="flex flex-wrap gap-1">
                       {alert.tags.map((tag) => (
                         <span key={tag} className="px-2 py-0.5 bg-gray-800 text-gray-300 text-xs rounded">{tag}</span>
@@ -1285,7 +1317,7 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
                 )}
                 {alert.affectedHosts && alert.affectedHosts.length > 0 && (
                   <Field
-                    label="Affected hosts"
+                    label={t('alerts.detail.affectedHosts')}
                     value={
                       <div className="flex flex-wrap gap-1">
                         {alert.affectedHosts.map((host) => (
@@ -1297,7 +1329,7 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
                 )}
                 {alert.affectedUsers && alert.affectedUsers.length > 0 && (
                   <Field
-                    label="Affected users"
+                    label={t('alerts.detail.affectedUsers')}
                     value={
                       <div className="flex flex-wrap gap-1">
                         {alert.affectedUsers.map((user) => (
@@ -1309,7 +1341,7 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
                 )}
                 {alert.affectedIps && alert.affectedIps.length > 0 && (
                   <Field
-                    label="Affected IPs"
+                    label={t('alerts.detail.affectedIps')}
                     value={
                       <div className="flex flex-wrap gap-1">
                         {alert.affectedIps.map((ip) => (
@@ -1331,7 +1363,9 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
                       <span className="text-xs font-mono text-purple-400 bg-purple-500/10 px-2 py-1 rounded">{m.techniqueId}</span>
                       <div>
                         <div className="text-sm text-gray-200">{m.technique}</div>
-                        <div className="text-xs text-gray-500">Tactic: {m.tactic}</div>
+                        <div className="text-xs text-gray-500">
+                          {t('alerts.detail.tactic', { tactic: m.tactic })}
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -1341,7 +1375,7 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
 
             {/* IOCs */}
             {alert.iocs && alert.iocs.length > 0 && (
-              <Section title="Indicators of Compromise">
+              <Section title={t('alerts.detail.indicators')}>
                 <div className="space-y-2">
                   {alert.iocs.map((ioc, i) => (
                     <IOCBadge key={i} {...ioc} />
@@ -1353,11 +1387,11 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
 
           {/* Right column - 1/3 */}
           <div className="space-y-4">
-            <Section title="AI Investigation">
+            <Section title={t('alerts.detail.aiInvestigation')}>
               <AIInvestigation alert={alert} {...investigation} />
             </Section>
 
-            <Section title="Verdict & feedback">
+            <Section title={t('alerts.detail.verdictFeedback')}>
               <AnalystOverridePanel alert={alert} onMutate={mutate} />
             </Section>
 
@@ -1369,7 +1403,7 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
       )}
 
       {activeTab === 'timeline' && (
-        <Section title="Event Timeline">
+        <Section title={t('alerts.detail.eventTimeline')}>
           <div className="space-y-4">
             {[
               { time: alert.createdAt, type: 'alert_created', title: 'Alert Created', desc: `Alert ingested from ${alert.source}` },
@@ -1393,12 +1427,12 @@ function AlertDetailContent({ alertId }: { alertId: string }) {
 
       {activeTab === 'raw' && (
         <Section
-          title="Raw Event Data"
+          title={t('alerts.detail.rawEventData')}
           action={rawEventJson !== undefined && (
             <button
               type="button"
-              aria-label="Copy raw event data"
-              title="Copy raw event data"
+              aria-label={t('alerts.detail.copyRaw')}
+              title={t('alerts.detail.copyRaw')}
               onClick={() => void copyRawEvent(rawEventJson)}
               className="shrink-0 rounded-md p-2 text-gray-400 hover:bg-gray-800 hover:text-gray-200 focus-visible:outline-2 focus-visible:outline-blue-400"
             >
